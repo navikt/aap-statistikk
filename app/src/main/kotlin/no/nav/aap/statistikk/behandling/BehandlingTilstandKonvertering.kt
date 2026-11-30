@@ -59,4 +59,5 @@ internal fun StegGruppe.tilDomene(): Behandlingssteggruppe = when (this) {
     StegGruppe.AKTIVITETSPLIKT_11_9 -> Behandlingssteggruppe.AKTIVITETSPLIKT_11_9
     StegGruppe.AVBRYT_AKTIVITETSPLIKTBEHANDLING -> Behandlingssteggruppe.AVBRYT_AKTIVITETSPLIKTBEHANDLING
     StegGruppe.STUDENT -> Behandlingssteggruppe.STUDENT
+    StegGruppe.SØKNAD_UTENLANDSOPPHOLD -> Behandlingssteggruppe.SØKNAD_UTENLANDSOPPHOLD
 }
