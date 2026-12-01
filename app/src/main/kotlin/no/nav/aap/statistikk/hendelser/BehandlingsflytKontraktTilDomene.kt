@@ -67,6 +67,7 @@ import no.nav.aap.statistikk.behandling.Vurderingsbehov.SAMORDNING_OG_AVREGNING
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.SYKDOM_ARBEVNE_BEHOV_FOR_BISTAND
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.SØKNAD
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.SØKNAD_TRUKKET
+import no.nav.aap.statistikk.behandling.Vurderingsbehov.SØKNAD_UTENLANDSOPPHOLD
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.UTENLANDSOPPHOLD_FOR_SOKNADSTIDSPUNKT
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.UTVID_VEDTAKSLENGDE
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.VEDTAKSLENGDE_MANUELT

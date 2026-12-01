@@ -66,27 +66,27 @@ class BehandlingTabellTest {
 
         assertThat(read).hasSize(1).first().satisfies(
             Consumer {
-            assertThat(it.saksnummer.value).isEqualTo("123XXX")
-            assertThat(it.referanse).isEqualTo(referanse)
-            assertThat(it.brukerFnr).isEqualTo("2902198512345")
-            assertThat(it.behandlingsType).isEqualTo(TypeBehandling.Førstegangsbehandling)
-            assertThat(it.datoAvsluttet).isCloseTo(
-                datoAvsluttet,
-                within(500, ChronoUnit.MILLIS),
-            )
-            assertThat(it.datoOpprettet).isCloseTo(datoOpprettet, within(500, ChronoUnit.MILLIS))
-            assertThat(it.kodeverk).isEqualTo("IC23")
-            assertThat(it.diagnosekode).isEqualTo("PEST")
-            assertThat(it.bidiagnoser).isEqualTo(listOf("KOLERA", "BOLIGSKADE"))
-            assertThat(it.rettighetsPerioder).isEqualTo(rettighetsPerioder)
-            assertThat(it.utbetalingId).isEqualTo(referanse.toBase64())
-            assertThat(it.vurderingsbehov).isEqualTo(
-                listOf(
-                    Vurderingsbehov.OVERGANG_UFORE.name + "," +
-                        Vurderingsbehov.SØKNAD.name,
-                ),
-            )
-        }
+                assertThat(it.saksnummer.value).isEqualTo("123XXX")
+                assertThat(it.referanse).isEqualTo(referanse)
+                assertThat(it.brukerFnr).isEqualTo("2902198512345")
+                assertThat(it.behandlingsType).isEqualTo(TypeBehandling.Førstegangsbehandling)
+                assertThat(it.datoAvsluttet).isCloseTo(
+                    datoAvsluttet,
+                    within(500, ChronoUnit.MILLIS),
+                )
+                assertThat(it.datoOpprettet).isCloseTo(datoOpprettet, within(500, ChronoUnit.MILLIS))
+                assertThat(it.kodeverk).isEqualTo("IC23")
+                assertThat(it.diagnosekode).isEqualTo("PEST")
+                assertThat(it.bidiagnoser).isEqualTo(listOf("KOLERA", "BOLIGSKADE"))
+                assertThat(it.rettighetsPerioder).isEqualTo(rettighetsPerioder)
+                assertThat(it.utbetalingId).isEqualTo(referanse.toBase64())
+                assertThat(it.vurderingsbehov).isEqualTo(
+                    listOf(
+                        Vurderingsbehov.OVERGANG_UFORE.name + "," +
+                            Vurderingsbehov.SØKNAD.name,
+                    ),
+                )
+            },
         )
     }
 }

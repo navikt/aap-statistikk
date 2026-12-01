@@ -168,7 +168,6 @@ enum class TypeBehandling(val kildeSystem: KildeSystem, val erYtelsesBehandling:
 
     @Suppress("EnumEntryName")
     Aktivitetsplikt11_9(kildeSystem = KildeSystem.Behandlingsflyt),
-
     Utenlandsopphold(kildeSystem = KildeSystem.Behandlingsflyt),
 }
 

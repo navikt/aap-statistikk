@@ -42,7 +42,7 @@ class MeldekortRepository(private val dbConnection: DBConnection) : IMeldekortRe
         dbConnection.executeBatch(
             """INSERT INTO arbeid_i_periode (meldekort_id, timerArbeidet, til_dato, fra_dato)
 VALUES (?, ?, ?, ?)
-""".trimIndent(),
+            """.trimIndent(),
             arbeid,
         ) {
             setParams {
@@ -58,7 +58,7 @@ VALUES (?, ?, ?, ?)
         """SELECT * 
                FROM meldekort
                WHERE behandling_id = ?
-""".trimIndent(),
+        """.trimIndent(),
     ) {
         setParams {
             setLong(1, behandlingId.id)
@@ -75,7 +75,7 @@ VALUES (?, ?, ?, ?)
         """SELECT fra_dato, til_dato, timerArbeidet 
                FROM arbeid_i_periode
                WHERE meldekort_id = ?
-""".trimIndent(),
+        """.trimIndent(),
     ) {
         setParams {
             setLong(1, meldekortId)

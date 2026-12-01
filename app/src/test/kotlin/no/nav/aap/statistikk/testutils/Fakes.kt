@@ -182,9 +182,9 @@ annotation class Fakes {
             extensionContext: ExtensionContext,
         ): Boolean = (
             parameterContext.isAnnotated(
-            Fakes::class.java,
-        ) && (parameterContext.parameter.type == TestToken::class.java)
-        )
+                Fakes::class.java,
+            ) && (parameterContext.parameter.type == TestToken::class.java)
+            )
 
         override fun resolveParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext): Any {
             if (parameterContext.isAnnotated(

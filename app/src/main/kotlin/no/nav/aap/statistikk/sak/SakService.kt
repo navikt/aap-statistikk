@@ -16,7 +16,7 @@ class SakService(private val sakRepository: SakRepository, private val clock: Cl
                     id = null,
                     saksnummer = saksnummer,
                     person = person,
-                    sistOppdatert = LocalDateTime.now(clock)
+                    sistOppdatert = LocalDateTime.now(clock),
                 ),
             )
             sak = sakRepository.hentSak(sakId)

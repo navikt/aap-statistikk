@@ -87,13 +87,12 @@ class WithPostgresContainer :
     override fun afterEach(context: ExtensionContext) {
     }
 
-    override fun supportsParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext): Boolean =
-        (
-            parameterContext.isAnnotated(
+    override fun supportsParameter(parameterContext: ParameterContext, extensionContext: ExtensionContext): Boolean = (
+        parameterContext.isAnnotated(
             Postgres::class.java,
         ) && (parameterContext.parameter.type == DataSource::class.java)
         ) || (
-            parameterContext.isAnnotated(
+        parameterContext.isAnnotated(
             Postgres::class.java,
         ) && (parameterContext.parameter.type == DbConfig::class.java)
         )

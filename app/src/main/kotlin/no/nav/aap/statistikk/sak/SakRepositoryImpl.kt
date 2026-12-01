@@ -81,7 +81,7 @@ WHERE sak.id = ?
             id = row.getLong("s_person_id"),
         ),
         sistOppdatert = row.getLocalDateTime("sh_oppdatert_tid"),
-        snapShotId = row.getLong("sh_id")
+        snapShotId = row.getLong("sh_id"),
     )
 
     override fun settInnSak(sak: Sak): Long {
@@ -116,7 +116,7 @@ WHERE sak.id = ?
         return sakId
     }
 
-     fun oppdaterSak(sak: Sak) {
+    fun oppdaterSak(sak: Sak) {
         val sakId =
             requireNotNull(sak.id) { "Sak må ha ID før den kan oppdateres. Saksnummer: ${sak.saksnummer}." }
 
