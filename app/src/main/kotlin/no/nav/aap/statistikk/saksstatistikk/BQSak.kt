@@ -70,14 +70,13 @@ data class BQBehandling(
         versjon = versjon,
     )
 
-    override fun compareTo(other: BQBehandling): Int =
-        if (endretTid == other.endretTid) {
-            tekniskTid.compareTo(other.tekniskTid)
-        } else {
-            endretTid.compareTo(
+    override fun compareTo(other: BQBehandling): Int = if (endretTid == other.endretTid) {
+        tekniskTid.compareTo(other.tekniskTid)
+    } else {
+        endretTid.compareTo(
             other.endretTid,
         )
-        }
+    }
 }
 
 enum class BehandlingMetode {

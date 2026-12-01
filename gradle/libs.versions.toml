@@ -1,10 +1,10 @@
 [versions]
 komponenter = "3.0.3"
-tilgang = "1.0.245"
-behandlingsflyt = "0.0.680"
-oppgave = "0.0.222"
+tilgang = "1.0.247"
+behandlingsflyt = "0.0.686"
+oppgave = "0.0.225"
 utbetaling = "0.0.143"
-postmottak = "6.0.15"
+postmottak = "6.0.17"
 
 detekt = "2.0.0-alpha.6"
 googleCloudBigquery = "2.71.0"
