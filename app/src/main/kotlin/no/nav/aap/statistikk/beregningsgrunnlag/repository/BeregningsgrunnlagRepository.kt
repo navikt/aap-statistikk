@@ -260,11 +260,11 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
                     c,
                     DefaultJsonMapper.toJson(
                         beregningsGrunnlag.uføreInntekterFraForegåendeÅr.entries.map {
-                        ÅrOgInntekt(
-                            it.key,
-                            it.value,
-                        )
-                    }
+                            ÅrOgInntekt(
+                                it.key,
+                                it.value,
+                            )
+                        },
                     ),
                 )
             }
@@ -470,11 +470,11 @@ where br.referanse = ?
                     6,
                     DefaultJsonMapper.toJson(
                         beregningsGrunnlag.inntekter.map {
-                        ÅrOgInntekt(
-                            it.key,
-                            it.value,
-                        )
-                    }
+                            ÅrOgInntekt(
+                                it.key,
+                                it.value,
+                            )
+                        },
                     ),
                 )
             }

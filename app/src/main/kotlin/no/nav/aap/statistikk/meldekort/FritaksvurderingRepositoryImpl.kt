@@ -15,7 +15,7 @@ class FritaksvurderingRepositoryImpl(private val dbConnection: DBConnection) : F
         dbConnection.executeBatch(
             """INSERT INTO fritaksvurdering (behandling_id, har_fritak, fra_dato, til_dato)
 VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING
-""".trimIndent(),
+            """.trimIndent(),
             vurderinger,
         ) {
             setParams {
@@ -31,7 +31,7 @@ VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING
         """SELECT har_fritak, fra_dato, til_dato 
                FROM fritaksvurdering
                WHERE behandling_id = ?
-""".trimIndent(),
+        """.trimIndent(),
     ) {
         setParams {
             setLong(1, behandlingId.id)

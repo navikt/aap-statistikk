@@ -34,8 +34,8 @@ data class TilkjentYtelse(
      */
     fun begrensPerioderTil(vedtaksdato: LocalDate): TilkjentYtelse = this.copy(
         perioder = perioder.filter {
-        it.fraDato <= vedtaksdato
-    }
+            it.fraDato <= vedtaksdato
+        },
     )
 }
 

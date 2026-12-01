@@ -49,13 +49,12 @@ object SakstatistikkEventSourcing {
         return forrigeRoller.intersect(nyeRoller).isEmpty()
     }
 
-    private fun konverterOppgaveHendelser(oppgaver: List<Oppgave>): List<SakstatistikkHendelse> = oppgaver.flatMap {
-            oppgave,
-        ->
-        oppgave.hendelser.mapNotNull { hendelse ->
-            konverterOppgaveHendelse(oppgave, hendelse)
+    private fun konverterOppgaveHendelser(oppgaver: List<Oppgave>): List<SakstatistikkHendelse> =
+        oppgaver.flatMap { oppgave ->
+            oppgave.hendelser.mapNotNull { hendelse ->
+                konverterOppgaveHendelse(oppgave, hendelse)
+            }
         }
-    }
 
     private fun konverterOppgaveHendelse(oppgave: Oppgave, hendelse: OppgaveHendelse): SakstatistikkHendelse? {
         val behandlingReferanse = oppgave.behandlingReferanse ?: return null

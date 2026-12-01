@@ -187,20 +187,18 @@ fun Application.startUp(
     )
 }
 
-fun motor(dataSource: DataSource, gatewayProvider: GatewayProvider, jobber: List<JobbSpesifikasjon>): Motor {
-    return Motor(
-        dataSource = dataSource,
-        antallKammer = AppConfig.ANTALL_WORKERS_FOR_MOTOR,
-        logInfoProvider = object : JobbLogInfoProvider {
-            override fun hentInformasjon(connection: DBConnection, jobbInput: JobbInput): LogInformasjon =
-                LogInformasjon(mapOf())
-        },
-        jobber = jobber,
-        prometheus = PrometheusProvider.prometheus,
-        repositoryRegistry = postgresRepositoryRegistry,
-        gatewayProvider = gatewayProvider,
-    )
-}
+fun motor(dataSource: DataSource, gatewayProvider: GatewayProvider, jobber: List<JobbSpesifikasjon>): Motor = Motor(
+    dataSource = dataSource,
+    antallKammer = AppConfig.ANTALL_WORKERS_FOR_MOTOR,
+    logInfoProvider = object : JobbLogInfoProvider {
+        override fun hentInformasjon(connection: DBConnection, jobbInput: JobbInput): LogInformasjon =
+            LogInformasjon(mapOf())
+    },
+    jobber = jobber,
+    prometheus = PrometheusProvider.prometheus,
+    repositoryRegistry = postgresRepositoryRegistry,
+    gatewayProvider = gatewayProvider,
+)
 
 fun Application.module(
     transactionExecutor: TransactionExecutor,

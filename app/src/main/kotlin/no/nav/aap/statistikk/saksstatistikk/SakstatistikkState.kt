@@ -24,7 +24,7 @@ data class SakstatistikkState(
             // Faller tilbake på sisteSaksbehandlerPåBehandling kun hvis ingen oppgave har reservert ennå.
             hendelse.avklaringsbehov == avklaringsbehov ->
                 saksbehandler
-                ?: hendelse.sisteSaksbehandlerPåBehandling
+                    ?: hendelse.sisteSaksbehandlerPåBehandling
 
             avklaringsbehov == null && hendelse.sisteLøsteAvklaringsbehov == null -> hendelse.sisteSaksbehandlerPåBehandling
 
