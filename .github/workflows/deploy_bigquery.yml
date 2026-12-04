@@ -14,8 +14,8 @@ jobs:
   deploy-views:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: nais/deploy/actions/deploy@6fe576e10c7a325643bad96566bd6cb180a2f782 # v2
+      - uses: actions/checkout@v7.0.1
+      - uses: nais/deploy/actions/deploy@v2
         env:
           CLUSTER: ${{ inputs.cluster }}
           RESOURCE: "\
@@ -23,6 +23,7 @@ jobs:
             .nais/bigquery/view_vilkarsresultat.yml,\
             .nais/bigquery/view_tilkjent_ytelse.yml,\
             .nais/bigquery/view_beregningsgrunnlag.yml,\
+            .nais/bigquery/view_beregningsgrunnlag_test.yml,\
             .nais/bigquery/view_saksstatistikk.yml,\
             .nais/bigquery/view_utbetaling.yml,\
             .nais/bigquery/view_meldekort.yml,\
