@@ -84,7 +84,7 @@ spec:
       LEFT OUTER JOIN
         datastream_hendelser.public_grunnlag_yrkesskade AS gy
         ON
-          g.id
+          pg.id
           = gy.beregningsgrunnlag_id
       LEFT OUTER JOIN
         datastream_hendelser.public_grunnlag_ufore
@@ -120,7 +120,7 @@ spec:
             UNNEST(JSON_QUERY_ARRAY(g1.inntekter_foregaaende_aar)) AS inntekter
           GROUP BY g1.grunnlag_id
         ) inntekter_11_19
-        ON inntekter_11_19.id = g.id
+        ON inntekter_11_19.id = pg.id
       LEFT JOIN
         (
           SELECT

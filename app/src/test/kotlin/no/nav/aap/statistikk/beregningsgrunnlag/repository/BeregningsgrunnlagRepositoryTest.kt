@@ -638,8 +638,10 @@ class BeregningsgrunnlagRepositoryTest {
         opprettTestHendelse(dataSource, ref2, Saksnummer("REF02"))
 
         dataSource.transaction {
+            it.queryFirst("SELECT nextval(pg_get_serial_sequence('grunnlag_11_19', 'id')) AS id") {
+                setRowMapper { row -> row.getLong("id") }
+            }
             val repo = BeregningsgrunnlagRepository(it)
-            // Lagre noe for ref1 først for å dytte GRUNNLAG-sekvensen fremover
             repo.lagreBeregningsGrunnlag(
                 MedBehandlingsreferanse(
                     ref1,
@@ -696,6 +698,13 @@ class BeregningsgrunnlagRepositoryTest {
                 ),
             )
         }
+
+        val (grunnlagId, grunnlag11_19Id) = dataSource.transaction {
+            it.queryFirst("SELECT grunnlag_id, grunnlag_11_19_id FROM grunnlag_ufore") {
+                setRowMapper { row -> row.getLong("grunnlag_id") to row.getLong("grunnlag_11_19_id") }
+            }
+        }
+        assertThat(grunnlagId).isNotEqualTo(grunnlag11_19Id)
 
         val hentet = dataSource.transaction {
             BeregningsgrunnlagRepository(it).hentBeregningsGrunnlag(ref2)
