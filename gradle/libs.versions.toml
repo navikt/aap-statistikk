@@ -1,8 +1,8 @@
 [versions]
 komponenter = "3.0.3"
 tilgang = "1.0.247"
-behandlingsflyt = "0.0.686"
-oppgave = "0.0.225"
+behandlingsflyt = "0.0.687"
+oppgave = "0.0.226"
 utbetaling = "0.0.143"
 postmottak = "6.0.17"
 
