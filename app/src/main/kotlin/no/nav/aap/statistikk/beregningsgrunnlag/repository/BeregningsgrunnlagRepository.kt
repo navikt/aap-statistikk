@@ -330,7 +330,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
 from grunnlag
          left outer join grunnlag_11_19 as g on grunnlag.id = g.grunnlag_id
          left outer join grunnlag_yrkesskade as gy on grunnlag.id = gy.beregningsgrunnlag_id
-         left outer join grunnlag_ufore as gu on grunnlag.id = gu.grunnlag_11_19_id
+         left outer join grunnlag_ufore as gu on g.id = gu.grunnlag_11_19_id
          left outer join behandling as b on b.id = grunnlag.behandling_id
          left outer join behandling_referanse br on b.referanse_id = br.id
 where br.referanse = ?

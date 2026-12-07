@@ -76,7 +76,6 @@ import no.nav.aap.statistikk.behandling.Vurderingsbehov.VURDER_AVSLAG_11_27
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.VURDER_FRITAK_MELDEPLIKT
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.VURDER_KRAV
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.VURDER_RETTIGHETSPERIODE
-import no.nav.aap.statistikk.behandling.Vurderingsbehov.SØKNAD_UTENLANDSOPPHOLD
 import no.nav.aap.statistikk.meldekort.ArbeidIPerioder
 import no.nav.aap.statistikk.meldekort.Meldekort
 import no.nav.aap.verdityper.dokument.Kanal

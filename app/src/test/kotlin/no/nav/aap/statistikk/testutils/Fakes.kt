@@ -37,7 +37,7 @@ annotation class Fakes {
         val TEST_AZP_UUID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
     }
 
-    class TexasFake(port: Int = 0) {
+    class TexasFake(port: Int = 0) : AutoCloseable {
         private val texas = embeddedServer(Netty, port = port, module = module())
 
         fun start() {
@@ -83,7 +83,7 @@ annotation class Fakes {
             }
         }
 
-        fun close() {
+        override fun close() {
             texas.stop(500L, 10_000L)
         }
     }
@@ -148,12 +148,17 @@ annotation class Fakes {
         AfterAllCallback,
         BeforeAllCallback,
         ParameterResolver {
-        private val texas = TexasFake()
         private val pdl = PdlFake()
 
         override fun beforeAll(context: ExtensionContext) {
+            val texas = context.root
+                .getStore(ExtensionContext.Namespace.create(FakesExtension::class.java))
+                .computeIfAbsent(
+                    TexasFake::class.java,
+                    { TexasFake().apply { start() } },
+                    TexasFake::class.java,
+                )
             pdl.start()
-            texas.start()
             System.setProperty("NAIS_TOKEN_ENDPOINT", "http://localhost:${texas.port()}/token")
             System.setProperty(
                 "NAIS_TOKEN_EXCHANGE_ENDPOINT",
@@ -174,7 +179,6 @@ annotation class Fakes {
 
         override fun afterAll(context: ExtensionContext) {
             pdl.close()
-            texas.close()
         }
 
         override fun supportsParameter(
