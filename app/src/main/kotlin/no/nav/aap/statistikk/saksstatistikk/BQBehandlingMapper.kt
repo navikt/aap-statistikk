@@ -26,6 +26,13 @@ data class SaksstatistikkGrunnlag(
     val tekniskTid: LocalDateTime,
 )
 
+private data class SaksstatistikkAktørOgEnhet(
+    val ansvarligEnhetKode: String?,
+    val saksbehandler: String?,
+    val opprettetAv: String,
+    val ansvarligBeslutter: String?,
+)
+
 object BQBehandlingMapper {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -56,19 +63,8 @@ object BQBehandlingMapper {
             log.info("Oppgave driver endretTid. Alle snapshots: $alleSnapshots")
         }
 
-        val tilordning =
-            if (erSkjermet) {
-                SaksstatistikkTilordning(ansvarligEnhetKode = SKJERMET_ENHET, saksbehandler = SKJERMET_ENHET)
-            } else {
-                utledSaksstatistikkTilordning(
-                    behandling,
-                    snapshots,
-                    oppgaver,
-                    cutoffTidspunkt ?: behandling.oppdatertTidspunkt(),
-                )
-            }
-
-        val saksbehandler = tilordning.saksbehandler
+        val aktørOgEnhet = utledAktørOgEnhet(grunnlag, snapshots, cutoffTidspunkt)
+        val saksbehandler = aktørOgEnhet.saksbehandler
 
         // Advarsel: samme saksbehandler har hatt en annen behandlingmetode tidligere i denne behandlingen
         val behandlingMetode = behandling.behandlingMetode()
@@ -111,9 +107,7 @@ object BQBehandlingMapper {
         val bqBehandling = byggBQBehandling(
             behandling = behandling,
             relatertBehandlingUUID = grunnlag.relatertBehandlingUUID,
-            erSkjermet = erSkjermet,
-            ansvarligEnhet = tilordning.ansvarligEnhetKode,
-            saksbehandler = saksbehandler,
+            aktørOgEnhet = aktørOgEnhet,
             endretTid = snapshots.last().tidspunkt,
             behandlingStatus = behandlingStatus(behandling),
             behandlingMetode = behandlingMetode,
@@ -130,12 +124,37 @@ object BQBehandlingMapper {
         return bqBehandling
     }
 
+    private fun utledAktørOgEnhet(
+        grunnlag: SaksstatistikkGrunnlag,
+        snapshots: List<SakstatistikkSnapshot>,
+        cutoffTidspunkt: LocalDateTime?,
+    ): SaksstatistikkAktørOgEnhet {
+        val behandling = grunnlag.behandling
+        val erSkjermet = grunnlag.erSkjermet
+        val tilordning =
+            if (erSkjermet) {
+                SaksstatistikkTilordning(ansvarligEnhetKode = SKJERMET_ENHET, saksbehandler = SKJERMET_ENHET)
+            } else {
+                utledSaksstatistikkTilordning(
+                    behandling,
+                    snapshots,
+                    grunnlag.oppgaver,
+                    cutoffTidspunkt ?: behandling.oppdatertTidspunkt(),
+                )
+            }
+        val ansvarligBeslutter = behandling.ansvarligBeslutter()
+        return SaksstatistikkAktørOgEnhet(
+            ansvarligEnhetKode = tilordning.ansvarligEnhetKode,
+            saksbehandler = tilordning.saksbehandler,
+            opprettetAv = behandling.opprettetAv ?: KELVIN,
+            ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET_ENHET else ansvarligBeslutter,
+        )
+    }
+
     private fun byggBQBehandling(
         behandling: Behandling,
         relatertBehandlingUUID: String?,
-        erSkjermet: Boolean,
-        ansvarligEnhet: String?,
-        saksbehandler: String?,
+        aktørOgEnhet: SaksstatistikkAktørOgEnhet,
         endretTid: LocalDateTime,
         behandlingStatus: String,
         behandlingMetode: BehandlingMetode,
@@ -147,7 +166,6 @@ object BQBehandlingMapper {
 
         val hendelser = behandling.hendelser
         val tilstand = behandling.nåværendeTilstand()
-        val ansvarligBeslutter = behandling.ansvarligBeslutter()
         val behandlingReferanse = behandling.referanse
 
         val behandlingType = behandling.typeBehandling.toString().uppercase()
@@ -174,17 +192,17 @@ object BQBehandlingMapper {
             endretTid = endretTid,
             versjon = behandling.versjon(),
             mottattTid = tilstand.mottattTid.truncatedTo(ChronoUnit.SECONDS),
-            opprettetAv = behandling.opprettetAv ?: KELVIN,
-            ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET_ENHET else ansvarligBeslutter,
+            opprettetAv = aktørOgEnhet.opprettetAv,
+            ansvarligBeslutter = aktørOgEnhet.ansvarligBeslutter,
             vedtakTid = behandling.vedtakstidspunkt(),
             søknadsFormat = tilstand.søknadsformat,
-            saksbehandler = saksbehandler,
+            saksbehandler = aktørOgEnhet.saksbehandler,
             behandlingMetode = behandlingMetode,
             behandlingStatus = behandlingStatus,
             behandlingÅrsak = behandlingÅrsak,
             behandlingResultat = behandlingResultat,
             resultatBegrunnelse = resultatBegrunnelse(hendelser),
-            ansvarligEnhetKode = ansvarligEnhet,
+            ansvarligEnhetKode = aktørOgEnhet.ansvarligEnhetKode,
             sakYtelse = "AAP",
             erResending = false,
         )
