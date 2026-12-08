@@ -1,6 +1,7 @@
 package no.nav.aap.statistikk.saksstatistikk
 
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.statistikk.KELVIN
 import no.nav.aap.statistikk.avsluttetbehandling.ResultatKode
 import no.nav.aap.statistikk.avsluttetbehandling.RettighetsType
 import no.nav.aap.statistikk.avsluttetbehandling.RettighetstypePeriode
@@ -22,6 +23,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
@@ -188,19 +191,33 @@ class BQBehandlingMapperTest {
     }
 
     @Test
-    fun `skjermet behandling skjuler enhet saksbehandler og beslutter`() {
+    fun `skjermet behandling skjuler enhet saksbehandler oppretter og beslutter`() {
         val hendelse = lagBehandlingHendelse(avklaringsBehov = Definisjon.FATTE_VEDTAK)
         val behandling = lagBehandling(
             hendelser = listOf(
                 hendelse.copy(tilstand = hendelse.tilstand.copy(ansvarligBeslutter = "Beslutter")),
             ),
-        )
+        ).copy(opprettetAv = "Z123456")
 
         val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, erSkjermet = true))
 
         assertThat(resultat.ansvarligEnhetKode).isEqualTo("SKJERMET")
         assertThat(resultat.saksbehandler).isEqualTo("SKJERMET")
+        assertThat(resultat.opprettetAv).isEqualTo("SKJERMET")
         assertThat(resultat.ansvarligBeslutter).isEqualTo("SKJERMET")
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = [KELVIN])
+    fun `skjermet behandling bruker KELVIN for systemoppretter eller manglende oppretter`(opprettetAv: String?) {
+        val behandling = lagBehandling(hendelser = listOf(lagBehandlingHendelse()))
+            .copy(opprettetAv = opprettetAv)
+
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, erSkjermet = true))
+
+        assertThat(resultat.opprettetAv).isEqualTo(KELVIN)
+        assertThat(resultat.ansvarligBeslutter).isNull()
     }
 
     @Test

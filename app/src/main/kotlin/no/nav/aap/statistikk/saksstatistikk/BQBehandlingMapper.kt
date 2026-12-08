@@ -146,7 +146,7 @@ object BQBehandlingMapper {
         return SaksstatistikkAktørOgEnhet(
             ansvarligEnhetKode = tilordning.ansvarligEnhetKode,
             saksbehandler = tilordning.saksbehandler,
-            opprettetAv = behandling.opprettetAv ?: KELVIN,
+            opprettetAv = if (erSkjermet && behandling.opprettetAv != null && behandling.opprettetAv != KELVIN) SKJERMET else behandling.opprettetAv ?: KELVIN,
             ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET else ansvarligBeslutter,
         )
     }
