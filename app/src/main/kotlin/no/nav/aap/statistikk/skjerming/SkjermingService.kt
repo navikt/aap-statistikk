@@ -12,7 +12,7 @@ class SkjermingService(private val pdlGateway: PdlGateway) {
         val hentPersoner = pdlGateway.hentPersoner(identer)
         hentPersoner
             .flatMap { it.adressebeskyttelse }
-            .any { it.gradering.erHemmelig() }
+            .any { it.gradering.erStrengtFortrolig() }
     } catch (e: HttpConnectTimeoutException) {
         logger.warn("Feilet kall til PDL (HttpConnectTimeoutException). Kaster exception.", e)
         throw e
@@ -22,4 +22,5 @@ class SkjermingService(private val pdlGateway: PdlGateway) {
     }
 }
 
-fun Gradering?.erHemmelig(): Boolean = this != null && this != Gradering.UGRADERT
+fun Gradering?.erStrengtFortrolig(): Boolean =
+    this == Gradering.STRENGT_FORTROLIG || this == Gradering.STRENGT_FORTROLIG_UTLAND
