@@ -198,9 +198,9 @@ class BQBehandlingMapperTest {
 
         val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, erSkjermet = true))
 
-        assertThat(resultat.ansvarligEnhetKode).isEqualTo("-5")
-        assertThat(resultat.saksbehandler).isEqualTo("-5")
-        assertThat(resultat.ansvarligBeslutter).isEqualTo("-5")
+        assertThat(resultat.ansvarligEnhetKode).isEqualTo("SKJERMET")
+        assertThat(resultat.saksbehandler).isEqualTo("SKJERMET")
+        assertThat(resultat.ansvarligBeslutter).isEqualTo("SKJERMET")
     }
 
     @Test

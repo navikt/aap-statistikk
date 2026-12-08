@@ -11,7 +11,7 @@ import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-private const val SKJERMET_ENHET = "-5"
+private const val SKJERMET = "SKJERMET"
 
 // Team Sak tåler maks 100 tegn for dimensjons-/kodeverksfeltene
 // (behandling_status, behandling_type, behandling_resultat, behandlingmetode, behandling_aarsak).
@@ -133,7 +133,7 @@ object BQBehandlingMapper {
         val erSkjermet = grunnlag.erSkjermet
         val tilordning =
             if (erSkjermet) {
-                SaksstatistikkTilordning(ansvarligEnhetKode = SKJERMET_ENHET, saksbehandler = SKJERMET_ENHET)
+                SaksstatistikkTilordning(ansvarligEnhetKode = SKJERMET, saksbehandler = SKJERMET)
             } else {
                 utledSaksstatistikkTilordning(
                     behandling,
@@ -147,7 +147,7 @@ object BQBehandlingMapper {
             ansvarligEnhetKode = tilordning.ansvarligEnhetKode,
             saksbehandler = tilordning.saksbehandler,
             opprettetAv = behandling.opprettetAv ?: KELVIN,
-            ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET_ENHET else ansvarligBeslutter,
+            ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET else ansvarligBeslutter,
         )
     }
 
