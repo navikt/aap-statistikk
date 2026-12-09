@@ -1,11 +1,13 @@
 package no.nav.aap.statistikk.saksstatistikk
 
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.statistikk.avsluttetbehandling.ResultatKode
 import no.nav.aap.statistikk.avsluttetbehandling.RettighetsType
 import no.nav.aap.statistikk.avsluttetbehandling.RettighetstypePeriode
 import no.nav.aap.statistikk.behandling.*
 import no.nav.aap.statistikk.enhet.Enhet
+import no.nav.aap.statistikk.hendelser.tilDomene
 import no.nav.aap.statistikk.oppgave.BehandlingReferanse
 import no.nav.aap.statistikk.oppgave.HendelseType
 import no.nav.aap.statistikk.oppgave.Oppgave
@@ -106,6 +108,23 @@ class BQBehandlingMapperTest {
             resultat = null,
         ),
     )
+
+    @ParameterizedTest
+    @MethodSource("behandlingstyperOgOpprettelsesårsaker")
+    fun `behandlingstype får migrert suffiks bare ved migrering fra Arena`(
+        typeBehandling: TypeBehandling,
+        årsakTilOpprettelse: ÅrsakTilOpprettelse?,
+        forventetBehandlingType: String,
+    ) {
+        val behandling = lagBehandling(hendelser = listOf(lagBehandlingHendelse())).copy(
+            typeBehandling = typeBehandling,
+            årsakTilOpprettelse = årsakTilOpprettelse?.tilDomene(),
+        )
+
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling))
+
+        assertThat(resultat.behandlingType).isEqualTo(forventetBehandlingType)
+    }
 
     @Test
     fun `innvilget resultat uten rettighetsperioder gir generell AAP-kode`() {
@@ -690,6 +709,24 @@ class BQBehandlingMapperTest {
     }
 
     companion object {
+        @JvmStatic
+        fun behandlingstyperOgOpprettelsesårsaker(): List<Arguments> = listOf(
+            Arguments.of(
+                TypeBehandling.Førstegangsbehandling,
+                ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA,
+                "FØRSTEGANGSBEHANDLING_MIGRERT",
+            ),
+            Arguments.of(
+                TypeBehandling.Revurdering,
+                ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA,
+                "REVURDERING_MIGRERT",
+            ),
+            Arguments.of(TypeBehandling.Førstegangsbehandling, ÅrsakTilOpprettelse.SØKNAD, "FØRSTEGANGSBEHANDLING"),
+            Arguments.of(TypeBehandling.Revurdering, ÅrsakTilOpprettelse.SØKNAD, "REVURDERING"),
+            Arguments.of(TypeBehandling.Førstegangsbehandling, null, "FØRSTEGANGSBEHANDLING"),
+            Arguments.of(TypeBehandling.Revurdering, null, "REVURDERING"),
+        )
+
         @JvmStatic
         fun venteÅrsakOgReturstatusKombinasjoner(): List<Arguments> {
             // Full kryssliste av alle ÅrsakTilSattPåVent- og alle AvklaringsbehovStatus-verdier (inkl. null),

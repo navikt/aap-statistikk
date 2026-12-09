@@ -33,6 +33,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.sql.SQLException
 import java.time.LocalDateTime
@@ -43,6 +44,17 @@ import no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov as Kontrak
 import no.nav.aap.statistikk.behandling.TypeBehandling as DomeneTypeBehandling
 
 class BehandlingServiceTest {
+    @ParameterizedTest
+    @EnumSource(ÅrsakTilOpprettelse::class)
+    fun `mapper opprettelsesårsak fra kontrakten til lokalt enum`(årsakTilOpprettelse: ÅrsakTilOpprettelse) {
+        val dto = testHendelse(UUID.randomUUID()).copy(årsakTilOpprettelse = årsakTilOpprettelse)
+        val service = BehandlingService(FakeBehandlingRepository(), SkjermingService(FakePdlGateway(emptyMap())))
+
+        val resultat = service.konstruerBehandling(dto, testSak(), null)
+
+        assertThat(resultat.årsakTilOpprettelse?.name).isEqualTo(årsakTilOpprettelse.name)
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
     fun `ny og eksisterende behandling får samme vedtaksdata men beholder egne historikktidspunkter`(
