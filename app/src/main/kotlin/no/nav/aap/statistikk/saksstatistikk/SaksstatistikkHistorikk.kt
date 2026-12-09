@@ -17,6 +17,12 @@ internal fun flettSaksstatistikkHistorikk(
         .map { original ->
             val neste = nyeQueue.peek()
             val forrige = forrigeNye
+            if (forrige == null && neste != null &&
+                neste.endretTid.isAfter(original.endretTid) && !nærNokITid(original.endretTid, neste.endretTid) &&
+                neste.ansvarligEnhetKode == NAV_VIKAFOSSEN && neste.saksbehandler == SKJERMET
+            ) {
+                return@map neste.copy(endretTid = original.endretTid, ansvarligEnhetKode = SKJERMET)
+            }
             val valgt = when {
                 neste == null -> sorterteNye.last()
 

@@ -90,12 +90,16 @@ class SaksStatistikkService(
             // I praksis vil de "normale" hendelsene kun komme et par sekunder etter at behandlingen
             // ble opprettet i behandlingsflyt.
             if (!erInngangsHendelse(nyBQBehandling) && eksisterendeRad == null) {
+                val erSkjermetVikafossen =
+                    nyBQBehandling.saksbehandler == SKJERMET && nyBQBehandling.ansvarligEnhetKode == NAV_VIKAFOSSEN
                 sakstatistikkRepository.lagre(
                     nyBQBehandling.copy(
                         endretTid = nyBQBehandling.registrertTid,
                         ferdigbehandletTid = null,
                         vedtakTid = null,
                         behandlingStatus = "OPPRETTET",
+                        // Den syntetiske OPPRETTET-raden skal ikke arve Vikafossen fra en senere rad.
+                        ansvarligEnhetKode = if (erSkjermetVikafossen) SKJERMET else nyBQBehandling.ansvarligEnhetKode,
                     ),
                 )
                 PrometheusProvider.prometheus.sakDuplikat(false).increment()
@@ -179,6 +183,8 @@ class SaksStatistikkService(
             .map { behandling ->
                 BQBehandlingMapper.bqBehandlingForBehandling(
                     grunnlag = hentGrunnlag(behandling, erSkjermet),
+                    // For skjermede rader utelater vi oppgavesnapshots etter siste behandlingshendelse i dette historikksteget.
+                    cutoffTidspunkt = if (erSkjermet) behandling.oppdatertTidspunkt() else null,
                 )
             }
 

@@ -34,6 +34,22 @@ class SaksstatistikkHistorikkTest {
     }
 
     @Test
+    fun `fletting skjuler Vikafossen før første rad som bekrefter enheten`() {
+        val vikafossen = grunnlag.copy(
+            endretTid = start.plusSeconds(2),
+            ansvarligEnhetKode = "2103",
+            saksbehandler = "SKJERMET",
+        )
+
+        val resultat = flettSaksstatistikkHistorikk(listOf(grunnlag), listOf(vikafossen))
+
+        assertThat(resultat).containsExactly(
+            vikafossen.copy(endretTid = start, ansvarligEnhetKode = "SKJERMET"),
+            vikafossen,
+        )
+    }
+
+    @Test
     fun `et gammelt tidspunkt etter flere nye hendelser bruker den første og beholder resten`() {
         val første = grunnlag.copy(endretTid = start.plusSeconds(1), saksbehandler = "Z111111")
         val andre = grunnlag.copy(endretTid = start.plusSeconds(2), saksbehandler = "Z222222")

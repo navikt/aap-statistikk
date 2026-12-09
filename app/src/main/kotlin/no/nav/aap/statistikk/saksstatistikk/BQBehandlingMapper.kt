@@ -11,7 +11,8 @@ import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-private const val SKJERMET = "SKJERMET"
+internal const val SKJERMET = "SKJERMET"
+internal const val NAV_VIKAFOSSEN = "2103"
 
 // Team Sak tåler maks 100 tegn for dimensjons-/kodeverksfeltene
 // (behandling_status, behandling_type, behandling_resultat, behandlingmetode, behandling_aarsak).
@@ -53,8 +54,8 @@ object BQBehandlingMapper {
         val oppgaveDriverEndretTid = sisteSnapshot?.kilde == Kilde.Oppgave
         log.info(
             "Siste snapshot av type: ${sisteSnapshot?.kilde}, tidspunkt: ${sisteSnapshot?.tidspunkt}. " +
-                "behandling.oppdatertTidspunkt: ${behandling.oppdatertTidspunkt()}. " +
-                "Antall oppgaver: ${oppgaver.size}.",
+                    "behandling.oppdatertTidspunkt: ${behandling.oppdatertTidspunkt()}. " +
+                    "Antall oppgaver: ${oppgaver.size}.",
         )
         if (oppgaveDriverEndretTid) {
             val alleSnapshots = snapshots.joinToString(" | ") {
@@ -85,8 +86,8 @@ object BQBehandlingMapper {
             if (tidligereBehandlingMetoderForSaksbehandler.isNotEmpty()) {
                 log.warn(
                     "Saksbehandler $saksbehandler har hatt behandlingmetode $behandlingMetode, " +
-                        "men hadde tidligere $tidligereBehandlingMetoderForSaksbehandler for behandling $behandlingReferanse og saksnummer ${sak.saksnummer}. " +
-                        "Mulig feil i saksbehandler-utledning.",
+                            "men hadde tidligere $tidligereBehandlingMetoderForSaksbehandler for behandling $behandlingReferanse og saksnummer ${sak.saksnummer}. " +
+                            "Mulig feil i saksbehandler-utledning.",
                 )
             }
         }
@@ -133,8 +134,14 @@ object BQBehandlingMapper {
         val erSkjermet = grunnlag.erSkjermet
         val tilordning =
             if (erSkjermet) {
-                SaksstatistikkTilordning(ansvarligEnhetKode = SKJERMET, saksbehandler = SKJERMET)
+                val enhet = utledAnsvarligEnhetPåTidspunkt(behandling, snapshots, grunnlag.oppgaver)
+                SaksstatistikkTilordning(
+                    ansvarligEnhetKode = if (enhet == NAV_VIKAFOSSEN) NAV_VIKAFOSSEN else SKJERMET,
+                    saksbehandler = SKJERMET,
+                )
             } else {
+                // TODO: Bruk tidsavgrensede oppgaver også her (`utledAnsvarligEnhetPåTidspunkt`).
+                //  Når snapshotet mangler enhet, kan fallbacken hente oppgave.enhet fra en endring etter cutoff.
                 utledSaksstatistikkTilordning(
                     behandling,
                     snapshots,
@@ -146,7 +153,11 @@ object BQBehandlingMapper {
         return SaksstatistikkAktørOgEnhet(
             ansvarligEnhetKode = tilordning.ansvarligEnhetKode,
             saksbehandler = tilordning.saksbehandler,
-            opprettetAv = if (erSkjermet && behandling.opprettetAv != null && behandling.opprettetAv != KELVIN) SKJERMET else behandling.opprettetAv ?: KELVIN,
+            opprettetAv = if (erSkjermet && behandling.opprettetAv != null && behandling.opprettetAv != KELVIN) {
+                SKJERMET
+            } else {
+                behandling.opprettetAv ?: KELVIN
+            },
             ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET else ansvarligBeslutter,
         )
     }

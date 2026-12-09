@@ -220,6 +220,62 @@ class BQBehandlingMapperTest {
         assertThat(resultat.ansvarligBeslutter).isNull()
     }
 
+    @ParameterizedTest
+    @CsvSource("2103,2103", "4491,SKJERMET")
+    fun `skjermet behandling viser bare Vikafossen som enhet og aldri reservasjonen`(
+        oppgaveEnhet: String,
+        forventetEnhet: String,
+    ) {
+        val tidspunkt = LocalDateTime.of(2024, 1, 10, 12, 0)
+        val behandling = lagBehandling(
+            hendelser = listOf(lagBehandlingHendelse(tidspunkt = tidspunkt, avklaringsBehov = Definisjon.FATTE_VEDTAK)),
+        )
+        val oppgave = listOf(
+            oppgavehendelseFørOvergang(tidspunkt.plusMinutes(1)).copy(enhet = oppgaveEnhet),
+        ).tilOppgave().copy(behandlingReferanse = BehandlingReferanse(referanse = behandling.referanse))
+        val grunnlag = grunnlag(behandling, listOf(oppgave), erSkjermet = true)
+
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag)
+        val historisk = mapper.bqBehandlingForBehandling(grunnlag, cutoffTidspunkt = tidspunkt)
+
+        assertThat(resultat.ansvarligEnhetKode).isEqualTo(forventetEnhet)
+        assertThat(resultat.saksbehandler).isEqualTo("SKJERMET")
+        assertThat(historisk.ansvarligEnhetKode).isEqualTo("SKJERMET")
+    }
+
+    @ParameterizedTest
+    @CsvSource("4491,2103,SKJERMET", "2103,4491,2103")
+    fun `skjermet avsluttet behandling bruker oppgaveenheten ved cutoff når snapshotet mangler enhet`(
+        enhetVedCutoff: String,
+        enhetEtterCutoff: String,
+        forventetEnhet: String,
+    ) {
+        val cutoff = LocalDateTime.of(2024, 1, 10, 12, 0)
+        val vedtak = lagBehandlingHendelse(tidspunkt = cutoff.minusMinutes(2), avklaringsBehov = Definisjon.FATTE_VEDTAK)
+        val avsluttet = lagBehandlingHendelse(tidspunkt = cutoff)
+        val behandling = lagBehandling(
+            hendelser = listOf(vedtak, avsluttet.copy(tilstand = avsluttet.tilstand.copy(status = BehandlingStatus.AVSLUTTET))),
+        )
+        val opprettet = oppgavehendelseFørOvergang(cutoff.minusMinutes(1)).copy(enhet = enhetVedCutoff)
+        val flyttet = opprettet.copy(
+            hendelse = HendelseType.OPPDATERT,
+            sendtTid = cutoff.plusMinutes(1),
+            mottattTidspunkt = cutoff.plusMinutes(1),
+            endretTidspunkt = cutoff.plusMinutes(1),
+            enhet = enhetEtterCutoff,
+            versjon = 2L,
+        )
+        val oppgave = listOf(opprettet, flyttet).tilOppgave()
+            .copy(behandlingReferanse = BehandlingReferanse(referanse = behandling.referanse))
+
+        val resultat = mapper.bqBehandlingForBehandling(
+            grunnlag = grunnlag(behandling, listOf(oppgave), erSkjermet = true),
+            cutoffTidspunkt = cutoff,
+        )
+
+        assertThat(resultat.ansvarligEnhetKode).isEqualTo(forventetEnhet)
+    }
+
     @Test
     fun `saksbehandler skal være null når oppgave ikke er reservert ennå`() {
         val behandlingRef = UUID.randomUUID()

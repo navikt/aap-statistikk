@@ -4,6 +4,7 @@ import no.nav.aap.statistikk.behandling.Behandling
 import no.nav.aap.statistikk.behandling.BehandlingStatus
 import no.nav.aap.statistikk.behandling.BehandlingTilstand
 import no.nav.aap.statistikk.oppgave.Oppgave
+import no.nav.aap.statistikk.oppgave.tilOppgave
 import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 
@@ -18,7 +19,7 @@ internal fun utledSaksstatistikkTilordning(
     oppgaver: List<Oppgave>,
     cutoffTidspunkt: LocalDateTime,
 ): SaksstatistikkTilordning = SaksstatistikkTilordning(
-    ansvarligEnhetKode = ansvarligEnhet(behandling, snapshots, oppgaver, cutoffTidspunkt),
+    ansvarligEnhetKode = utledAnsvarligEnhet(behandling, snapshots, oppgaver, cutoffTidspunkt),
     saksbehandler = utledSaksbehandler(behandling, snapshots, oppgaver),
 )
 
@@ -38,7 +39,22 @@ private fun utledSaksbehandler(
     return saksbehandler
 }
 
-private fun ansvarligEnhet(
+internal fun utledAnsvarligEnhetPåTidspunkt(
+    behandling: Behandling,
+    snapshots: List<SakstatistikkSnapshot>,
+    oppgaver: List<Oppgave>,
+): String? {
+    val tidspunkt = snapshots.lastOrNull()?.tidspunkt ?: return null
+    val oppgaverPåTidspunkt = oppgaver.mapNotNull { oppgave ->
+        oppgave.hendelser
+            .filter { it.sendtTid <= tidspunkt }
+            .takeIf { it.isNotEmpty() }
+            ?.tilOppgave()
+    }
+    return utledAnsvarligEnhet(behandling, snapshots, oppgaverPåTidspunkt, tidspunkt)
+}
+
+private fun utledAnsvarligEnhet(
     behandling: Behandling,
     snapshots: List<SakstatistikkSnapshot>,
     oppgaver: List<Oppgave>,
