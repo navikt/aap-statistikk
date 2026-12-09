@@ -151,7 +151,7 @@ object BQBehandlingMapper {
         val behandlingReferanse = behandling.referanse
 
         val behandlingType = utledBehandlingType(behandling)
-        val behandlingÅrsak = årsakTilOpprettelse ?: behandling.årsaker.prioriterÅrsaker().name
+        val behandlingÅrsak = årsakTilOpprettelse?.name ?: behandling.årsaker.prioriterÅrsaker().name
 
         // behandlingStatus er allerede sikret å holde seg innenfor grensen, jf. ÅrsakTilSattPåVent.kortKode.
         // De øvrige feltene har foreløpig ingen tilsvarende kortkode-løsning, så vi sikrer i det minste
@@ -191,7 +191,7 @@ object BQBehandlingMapper {
 
     private fun utledBehandlingType(behandling: Behandling): String {
         return behandling.typeBehandling.toString().uppercase().let {
-            if (behandling.årsakTilOpprettelse == "MIGRERING_FRA_ARENA") {
+            if (behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA) {
                 it + "_MIGRERT"
             } else it
         }

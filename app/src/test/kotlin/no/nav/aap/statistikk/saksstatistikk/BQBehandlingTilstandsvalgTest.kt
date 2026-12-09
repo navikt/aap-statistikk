@@ -10,6 +10,7 @@ import no.nav.aap.statistikk.behandling.SøknadsFormat
 import no.nav.aap.statistikk.behandling.TypeBehandling
 import no.nav.aap.statistikk.behandling.Versjon
 import no.nav.aap.statistikk.behandling.tilDomene
+import no.nav.aap.statistikk.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.statistikk.person.Ident
 import no.nav.aap.statistikk.person.Person
 import no.nav.aap.statistikk.sak.Sak
@@ -213,7 +214,7 @@ class BQBehandlingTilstandsvalgTest {
         opprettetTid = tidspunkt,
         oppdatertTidspunkt = tidspunkt.plusMinutes(3),
         opprettetAv = "Oppretter",
-        årsakTilOpprettelse = "SØKNAD",
+        årsakTilOpprettelse = ÅrsakTilOpprettelse.SØKNAD,
         tilstand = BehandlingTilstand(
             status = BehandlingStatus.UTREDES,
             mottattTid = tidspunkt.minusDays(1),
