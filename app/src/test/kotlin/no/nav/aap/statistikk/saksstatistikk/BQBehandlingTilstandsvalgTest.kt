@@ -72,7 +72,6 @@ class BQBehandlingTilstandsvalgTest {
                 behandlingResultat = null,
                 resultatBegrunnelse = "Historikkens returårsak",
                 ansvarligEnhetKode = "KELVIN_AUTOMATISK",
-                sakYtelse = "AAP",
                 erResending = false,
             ),
         )
@@ -131,7 +130,6 @@ class BQBehandlingTilstandsvalgTest {
                 behandlingResultat = "AVSLAG",
                 resultatBegrunnelse = null,
                 ansvarligEnhetKode = "KELVIN_AUTOMATISK",
-                sakYtelse = "AAP",
                 erResending = false,
             ),
         )
@@ -190,7 +188,6 @@ class BQBehandlingTilstandsvalgTest {
                 behandlingResultat = "UDEFINERT",
                 resultatBegrunnelse = null,
                 ansvarligEnhetKode = "KELVIN_AUTOMATISK",
-                sakYtelse = "AAP",
                 erResending = false,
             ),
         )

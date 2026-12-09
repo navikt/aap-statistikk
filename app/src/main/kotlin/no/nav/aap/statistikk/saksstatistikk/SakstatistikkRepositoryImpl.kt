@@ -185,7 +185,6 @@ class SakstatistikkRepositoryImpl(private val dbConnection: DBConnection) : Saks
         behandlingStatus = row.getString("behandling_status"),
         behandlingÅrsak = row.getString("behandling_aarsak"),
         ansvarligEnhetKode = row.getStringOrNull("ansvarlig_enhet_kode"),
-        sakYtelse = row.getString("sak_ytelse"),
         behandlingResultat = row.getStringOrNull("behandling_resultat"),
         resultatBegrunnelse = row.getStringOrNull("resultat_begrunnelse"),
         erResending = row.getBoolean("er_relast"),
