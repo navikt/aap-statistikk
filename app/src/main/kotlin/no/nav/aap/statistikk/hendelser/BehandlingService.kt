@@ -102,7 +102,7 @@ class BehandlingService(
             relaterteIdenter = dto.identerForSak.map(::Ident),
             årsaker = dto.vurderingsbehov.map { it.tilDomene() },
             opprettetAv = dto.opprettetAv,
-            årsakTilOpprettelse = dto.årsakTilOpprettelse.name,
+            årsakTilOpprettelse = dto.årsakTilOpprettelse.tilDomene(),
             oppdatertTidspunkt = dto.avklaringsbehov.tidspunktSisteEndring()
                 ?: dto.tidspunktSisteEndring ?: dto.hendelsesTidspunkt,
         )

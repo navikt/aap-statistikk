@@ -62,7 +62,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 setLong(5, behandling.relatertBehandlingId?.id)
                 setArray(6, behandling.årsaker.map { it.name })
                 setString(7, behandling.opprettetAv)
-                setString(8, behandling.årsakTilOpprettelse)
+                setEnumName(8, behandling.årsakTilOpprettelse)
             }
         }
         oppdaterBehandling(behandling.copy(id = behandlingId.let(::BehandlingId)))
@@ -199,7 +199,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 "UPDATE behandling SET aarsak_til_opprettelse = ? WHERE id = ? AND aarsak_til_opprettelse IS NULL",
             ) {
                 setParams {
-                    setString(1, behandling.årsakTilOpprettelse)
+                    setEnumName(1, behandling.årsakTilOpprettelse)
                     setLong(2, behandlingId.id)
                 }
             }
@@ -500,7 +500,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
         snapShotId = it.getLong("bh_id"),
         årsaker = it.getArray("b_aarsaker_til_behandling", String::class)
             .map { Vurderingsbehov.valueOf(it) },
-        årsakTilOpprettelse = it.getStringOrNull("b_aarsak_til_opprettelse"),
+        årsakTilOpprettelse = it.getEnumOrNull("b_aarsak_til_opprettelse"),
         oppdatertTidspunkt = it.getLocalDateTime("bh_hendelsestidspunkt"),
     )
 

@@ -809,7 +809,6 @@ class SaksStatistikkServiceTest {
             behandlingÅrsak = "SØKNAD",
             resultatBegrunnelse = null,
             ansvarligEnhetKode = "4491",
-            sakYtelse = "AAP",
             erResending = false,
         )
     }
