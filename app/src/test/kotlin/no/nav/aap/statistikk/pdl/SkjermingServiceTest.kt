@@ -6,8 +6,11 @@ import no.nav.aap.statistikk.behandling.BehandlingTilstand
 import no.nav.aap.statistikk.behandling.SøknadsFormat
 import no.nav.aap.statistikk.behandling.TypeBehandling
 import no.nav.aap.statistikk.behandling.Versjon
+import no.nav.aap.statistikk.integrasjoner.pdl.Adressebeskyttelse
+import no.nav.aap.statistikk.integrasjoner.pdl.Gradering
 import no.nav.aap.statistikk.integrasjoner.pdl.PdlGateway
 import no.nav.aap.statistikk.integrasjoner.pdl.PdlIdent
+import no.nav.aap.statistikk.integrasjoner.pdl.PdlPerson
 import no.nav.aap.statistikk.person.Ident
 import no.nav.aap.statistikk.person.Person
 import no.nav.aap.statistikk.sak.Sak
@@ -91,9 +94,23 @@ class SkjermingServiceTest {
     }
 
     @Test
+    fun `fortrolig adresse utløser ikke skjerming`() {
+        val service = skjermingMedGradering(Gradering.FORTROLIG)
+
+        assertThat(service.erSkjermet(behandling.identerPåBehandling())).isFalse()
+    }
+
+    @Test
+    fun `strengt fortrolig adresse i utlandet utløser skjerming`() {
+        val service = skjermingMedGradering(Gradering.STRENGT_FORTROLIG_UTLAND)
+
+        assertThat(service.erSkjermet(behandling.identerPåBehandling())).isTrue()
+    }
+
+    @Test
     fun `om pdl-kall feiler med timeout, kastes exception`() {
         val service = SkjermingService(object : PdlGateway {
-            override fun hentPersoner(identer: List<Ident>): List<no.nav.aap.statistikk.integrasjoner.pdl.PdlPerson> =
+            override fun hentPersoner(identer: List<Ident>): List<PdlPerson> =
                 throw HttpConnectTimeoutException("oopsie")
 
             override fun hentIdenter(ident: Ident) = listOf(PdlIdent(ident = ident.ident, historisk = false))
@@ -103,4 +120,10 @@ class SkjermingServiceTest {
             service.erSkjermet(behandling.identerPåBehandling())
         }
     }
+
+    private fun skjermingMedGradering(gradering: Gradering): SkjermingService =
+        SkjermingService(object : PdlGateway by FakePdlGateway() {
+            override fun hentPersoner(identer: List<Ident>): List<PdlPerson> =
+                identer.map { PdlPerson(listOf(Adressebeskyttelse(gradering))) }
+        })
 }

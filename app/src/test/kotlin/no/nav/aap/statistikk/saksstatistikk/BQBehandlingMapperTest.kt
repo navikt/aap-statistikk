@@ -1,6 +1,7 @@
 package no.nav.aap.statistikk.saksstatistikk
 
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.statistikk.KELVIN
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.statistikk.avsluttetbehandling.ResultatKode
 import no.nav.aap.statistikk.avsluttetbehandling.RettighetsType
@@ -24,6 +25,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
@@ -207,19 +210,89 @@ class BQBehandlingMapperTest {
     }
 
     @Test
-    fun `skjermet behandling skjuler enhet saksbehandler og beslutter`() {
+    fun `skjermet behandling skjuler enhet saksbehandler oppretter og beslutter`() {
         val hendelse = lagBehandlingHendelse(avklaringsBehov = Definisjon.FATTE_VEDTAK)
         val behandling = lagBehandling(
             hendelser = listOf(
                 hendelse.copy(tilstand = hendelse.tilstand.copy(ansvarligBeslutter = "Beslutter")),
             ),
-        )
+        ).copy(opprettetAv = "Z123456")
 
         val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, erSkjermet = true))
 
-        assertThat(resultat.ansvarligEnhetKode).isEqualTo("-5")
-        assertThat(resultat.saksbehandler).isEqualTo("-5")
-        assertThat(resultat.ansvarligBeslutter).isEqualTo("-5")
+        assertThat(resultat.ansvarligEnhetKode).isEqualTo("SKJERMET")
+        assertThat(resultat.saksbehandler).isEqualTo("SKJERMET")
+        assertThat(resultat.opprettetAv).isEqualTo("SKJERMET")
+        assertThat(resultat.ansvarligBeslutter).isEqualTo("SKJERMET")
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = [KELVIN])
+    fun `skjermet behandling bruker KELVIN for systemoppretter eller manglende oppretter`(opprettetAv: String?) {
+        val behandling = lagBehandling(hendelser = listOf(lagBehandlingHendelse()))
+            .copy(opprettetAv = opprettetAv)
+
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, erSkjermet = true))
+
+        assertThat(resultat.opprettetAv).isEqualTo(KELVIN)
+        assertThat(resultat.ansvarligBeslutter).isNull()
+    }
+
+    @ParameterizedTest
+    @CsvSource("2103,2103", "4491,SKJERMET")
+    fun `skjermet behandling viser bare Vikafossen som enhet og aldri reservasjonen`(
+        oppgaveEnhet: String,
+        forventetEnhet: String,
+    ) {
+        val tidspunkt = LocalDateTime.of(2024, 1, 10, 12, 0)
+        val behandling = lagBehandling(
+            hendelser = listOf(lagBehandlingHendelse(tidspunkt = tidspunkt, avklaringsBehov = Definisjon.FATTE_VEDTAK)),
+        )
+        val oppgave = listOf(
+            oppgavehendelseFørOvergang(tidspunkt.plusMinutes(1)).copy(enhet = oppgaveEnhet),
+        ).tilOppgave().copy(behandlingReferanse = BehandlingReferanse(referanse = behandling.referanse))
+        val grunnlag = grunnlag(behandling, listOf(oppgave), erSkjermet = true)
+
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag)
+        val historisk = mapper.bqBehandlingForBehandling(grunnlag, cutoffTidspunkt = tidspunkt)
+
+        assertThat(resultat.ansvarligEnhetKode).isEqualTo(forventetEnhet)
+        assertThat(resultat.saksbehandler).isEqualTo("SKJERMET")
+        assertThat(historisk.ansvarligEnhetKode).isEqualTo("SKJERMET")
+    }
+
+    @ParameterizedTest
+    @CsvSource("4491,2103,SKJERMET", "2103,4491,2103")
+    fun `skjermet avsluttet behandling bruker oppgaveenheten ved cutoff når snapshotet mangler enhet`(
+        enhetVedCutoff: String,
+        enhetEtterCutoff: String,
+        forventetEnhet: String,
+    ) {
+        val cutoff = LocalDateTime.of(2024, 1, 10, 12, 0)
+        val vedtak = lagBehandlingHendelse(tidspunkt = cutoff.minusMinutes(2), avklaringsBehov = Definisjon.FATTE_VEDTAK)
+        val avsluttet = lagBehandlingHendelse(tidspunkt = cutoff)
+        val behandling = lagBehandling(
+            hendelser = listOf(vedtak, avsluttet.copy(tilstand = avsluttet.tilstand.copy(status = BehandlingStatus.AVSLUTTET))),
+        )
+        val opprettet = oppgavehendelseFørOvergang(cutoff.minusMinutes(1)).copy(enhet = enhetVedCutoff)
+        val flyttet = opprettet.copy(
+            hendelse = HendelseType.OPPDATERT,
+            sendtTid = cutoff.plusMinutes(1),
+            mottattTidspunkt = cutoff.plusMinutes(1),
+            endretTidspunkt = cutoff.plusMinutes(1),
+            enhet = enhetEtterCutoff,
+            versjon = 2L,
+        )
+        val oppgave = listOf(opprettet, flyttet).tilOppgave()
+            .copy(behandlingReferanse = BehandlingReferanse(referanse = behandling.referanse))
+
+        val resultat = mapper.bqBehandlingForBehandling(
+            grunnlag = grunnlag(behandling, listOf(oppgave), erSkjermet = true),
+            cutoffTidspunkt = cutoff,
+        )
+
+        assertThat(resultat.ansvarligEnhetKode).isEqualTo(forventetEnhet)
     }
 
     @Test

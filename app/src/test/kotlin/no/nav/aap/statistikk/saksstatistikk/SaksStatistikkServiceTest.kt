@@ -418,6 +418,26 @@ class SaksStatistikkServiceTest {
     }
 
     @Test
+    fun `syntetisk inngangsrad arver ikke Vikafossen fra senere skjermet rad`(@Postgres dataSource: DataSource) {
+        val behandlingUUID = UUID.randomUUID()
+        val registrertTid = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val rad = lagTestBQBehandling(
+            behandlingUUID = behandlingUUID,
+            endretTid = registrertTid.plusMinutes(1),
+            registrertTid = registrertTid,
+            behandlingStatus = "UNDER_BEHANDLING",
+        ).copy(ansvarligEnhetKode = "2103", saksbehandler = "SKJERMET")
+
+        dataSource.transaction { conn ->
+            konstruerSakstatistikkService(conn).lagreBQBehandling(rad)
+            val rader = SakstatistikkRepositoryImpl(conn).hentAlleHendelserPåBehandling(behandlingUUID).sorted()
+
+            assertThat(rader.map { it.behandlingStatus }).containsExactly("OPPRETTET", "UNDER_BEHANDLING")
+            assertThat(rader.map { it.ansvarligEnhetKode }).containsExactly("SKJERMET", "2103")
+        }
+    }
+
+    @Test
     fun `lagreBQBehandling er idempotent for forsinket hendelse som kjøres to ganger`(
         @Postgres dataSource: DataSource,
     ) {
