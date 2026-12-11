@@ -137,6 +137,13 @@ object BQBehandlingMapper {
                 val enhet = utledAnsvarligEnhetPåTidspunkt(behandling, snapshots, grunnlag.oppgaver)
                 SaksstatistikkTilordning(
                     ansvarligEnhetKode = if (enhet == NAV_VIKAFOSSEN) NAV_VIKAFOSSEN else SKJERMET,
+                    // Foreløpig maskeres saksbehandler alltid. Kravet er å oppgi fiktiv Vikafossen-ident når
+                    // ansvarlig enhet er Vikafossen. Oppgavens enhet da behovet ble løst er ikke nok: oppgaven kan
+                    // ligge igjen på enhet Vikafossen etter at bruker er flyttet og behov kan løses lokalt. En ekte
+                    // lokal ident kan da eksponeres ved resending hvis bruker blir skjermet på nytt.
+                    // Mulig løsning: Send identen bare hvis den som løste behovet er medlem av
+                    // 0000-GA-Strengt_Fortrolig_Adresse. Medlemmer kan hentes med maskintoken via Microsoft Graph
+                    // (groups/{id}/members), som i MsGraphGateway i aap-oppgave. Ved feil i oppslaget: SKJERMET.
                     saksbehandler = SKJERMET,
                 )
             } else {
