@@ -179,6 +179,54 @@ class SaksStatistikkServiceTest {
     }
 
     @Test
+    fun `resending bevarer Vikafossen fra en oppgavehendelse etter siste behandlingshendelse`(
+        @Postgres dataSource: DataSource,
+    ) {
+        val start = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val referanse = lagreHendelser(dataSource, start)
+
+        dataSource.transaction { conn ->
+            val behandlingRepository = BehandlingRepository(conn)
+            val behandling = requireNotNull(behandlingRepository.hentMedHistorikk(referanse))
+            val oppgaveRepository = OppgaveRepositoryImpl(conn)
+            val oppgave = oppgaveRepository.hentOppgaverForBehandling(behandling.id()).single()
+            val opprettet = oppgave.hendelser.single()
+            val flyttetTid = opprettet.sendtTid.plusSeconds(1)
+            val service = SaksStatistikkService(
+                behandlingService = BehandlingService(
+                    behandlingRepository,
+                    SkjermingService(FakePdlGateway(mapOf(behandling.sak.person.ident to true))),
+                ),
+                sakstatistikkRepository = SakstatistikkRepositoryImpl(conn),
+                oppgaveRepository = oppgaveRepository,
+                rettighetstypeperiodeRepository = RettighetstypeperiodeRepository(conn),
+            )
+
+            val behandlingstid = behandling.oppdatertTidspunkt()
+            assertThat(service.lagreSaksstatistikk(behandling.id(), behandlingstid)).isEqualTo(SakStatistikkResultat.OK)
+            OppgaveHendelseRepositoryImpl(conn).lagreHendelse(
+                opprettet.copy(
+                    hendelse = HendelseType.OPPDATERT,
+                    enhet = "2103",
+                    mottattTidspunkt = flyttetTid,
+                    endretTidspunkt = flyttetTid,
+                    sendtTid = flyttetTid,
+                    versjon = opprettet.versjon + 1,
+                ),
+            )
+            assertThat(service.lagreSaksstatistikk(behandling.id(), flyttetTid)).isEqualTo(SakStatistikkResultat.OK)
+
+            val rader = service.alleHendelserPåBehandling(behandling.id())
+
+            assertThat(rader.map { it.ansvarligEnhetKode }.distinct())
+                .containsExactly("SKJERMET", "2103")
+            assertThat(rader.map { it.saksbehandler }).containsOnly("SKJERMET")
+            assertThat(rader.filter { it.ansvarligEnhetKode == "2103" }.map { it.endretTid })
+                .containsExactly(flyttetTid)
+        }
+    }
+
+    @Test
     fun `lagreBQBehandling skal bumpe endretTid slik at ny hendelse alltid har høyere endretTid enn forrige`(
         @Postgres dataSource: DataSource,
     ) {

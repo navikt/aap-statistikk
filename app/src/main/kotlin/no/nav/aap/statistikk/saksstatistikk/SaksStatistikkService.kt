@@ -179,14 +179,19 @@ class SaksStatistikkService(
         val originaleHendelser =
             sakstatistikkRepository.hentAlleHendelserPåBehandling(behandling.referanse)
 
-        val alleHendelser = behandling.hendelsesHistorikk()
-            .map { behandling ->
+        val alleHendelser = if (erSkjermet) {
+            skjermedeRekonstruksjonstidspunkter(behandling, originaleHendelser).map { tidspunkt ->
                 BQBehandlingMapper.bqBehandlingForBehandling(
-                    grunnlag = hentGrunnlag(behandling, erSkjermet),
-                    // For skjermede rader utelater vi oppgavesnapshots etter siste behandlingshendelse i dette historikksteget.
-                    cutoffTidspunkt = if (erSkjermet) behandling.oppdatertTidspunkt() else null,
+                    grunnlag = hentGrunnlag(behandling.påTidspunkt(tidspunkt), erSkjermet = true),
+                    // Skjermede rader skal ikke få enhet fra oppgavehendelser etter tidspunktet.
+                    cutoffTidspunkt = tidspunkt,
                 )
             }
+        } else {
+            behandling.hendelsesHistorikk().map {
+                BQBehandlingMapper.bqBehandlingForBehandling(grunnlag = hentGrunnlag(it, erSkjermet = false))
+            }
+        }
 
         val flettedeHendelser = flettSaksstatistikkHistorikk(originaleHendelser, alleHendelser)
 
@@ -197,6 +202,21 @@ class SaksStatistikkService(
         log.info("Nye tidspunkter: $nyeTidspunkter. Gamle tidspunkter: $gamleTidspunkter.")
 
         return flettedeHendelser
+    }
+
+    /**
+     * Tidspunktene for behandlingshendelsene, pluss lagrede rader etter første behandlingshendelse.
+     * De lagrede radene tar med rader stammer fra oppgavehendelser har, for eksempel flytting
+     * til Vikafossen etter siste behandlingshendelse.
+     */
+    private fun skjermedeRekonstruksjonstidspunkter(
+        behandling: Behandling,
+        originaleHendelser: List<BQBehandling>,
+    ): List<LocalDateTime> {
+        val behandlingstidspunkter = behandling.hendelsesHistorikk().map { it.oppdatertTidspunkt() }
+        val første = behandlingstidspunkter.minOrNull() ?: return emptyList()
+        val lagredeTidspunkter = originaleHendelser.map { it.endretTid }.filter { it >= første }
+        return (behandlingstidspunkter + lagredeTidspunkter).distinct().sorted()
     }
 
     private fun håndterSammeEndretTid(siste: BQBehandling, bqSak: BQBehandling): BQBehandling? =
