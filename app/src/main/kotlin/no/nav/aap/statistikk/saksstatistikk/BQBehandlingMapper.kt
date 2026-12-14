@@ -12,6 +12,7 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 private const val SKJERMET = "SKJERMET"
+private const val NAV_VIKAFOSSEN = "2103"
 
 // Team Sak tåler maks 100 tegn for dimensjons-/kodeverksfeltene
 // (behandling_status, behandling_type, behandling_resultat, behandlingmetode, behandling_aarsak).
@@ -131,21 +132,28 @@ object BQBehandlingMapper {
     ): SaksstatistikkAktørOgEnhet {
         val behandling = grunnlag.behandling
         val erSkjermet = grunnlag.erSkjermet
-        val tilordning =
-            if (erSkjermet) {
-                SaksstatistikkTilordning(ansvarligEnhetKode = SKJERMET, saksbehandler = SKJERMET)
-            } else {
-                utledSaksstatistikkTilordning(
-                    behandling,
-                    snapshots,
-                    grunnlag.oppgaver,
-                    cutoffTidspunkt ?: behandling.oppdatertTidspunkt(),
-                )
-            }
+        val tilordning = utledSaksstatistikkTilordning(
+            behandling,
+            snapshots,
+            grunnlag.oppgaver,
+            cutoffTidspunkt ?: behandling.oppdatertTidspunkt(),
+        )
+        val ansvarligEnhet = tilordning.ansvarligEnhetKode
         val ansvarligBeslutter = behandling.ansvarligBeslutter()
         return SaksstatistikkAktørOgEnhet(
-            ansvarligEnhetKode = tilordning.ansvarligEnhetKode,
-            saksbehandler = tilordning.saksbehandler,
+            ansvarligEnhetKode =
+                if (erSkjermet && ansvarligEnhet != NAV_VIKAFOSSEN && ansvarligEnhet != AUTOMATISK_ENHET) {
+                    SKJERMET
+                } else {
+                    ansvarligEnhet
+                },
+            // Foreløpig maskeres saksbehandler alltid. Kravet er å oppgi fiktiv Vikafossen-ident når
+            // saksbehandler jobber på Vikafossen. Enheten er ikke nok: oppgaven kan ligge igjen på
+            // Vikafossen etter at bruker er flyttet, og behov kan løses lokalt.
+            // Mulig løsning: Send identen bare hvis den som løste behovet er medlem av
+            // 0000-GA-Strengt_Fortrolig_Adresse. Medlemmer kan hentes med maskintoken via Microsoft Graph
+            // (groups/{id}/members), som i MsGraphGateway i aap-oppgave. Ved feil i oppslaget: SKJERMET.
+            saksbehandler = if (erSkjermet) SKJERMET else tilordning.saksbehandler,
             opprettetAv = if (erSkjermet && behandling.opprettetAv != null && behandling.opprettetAv != KELVIN) SKJERMET else behandling.opprettetAv ?: KELVIN,
             ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET else ansvarligBeslutter,
         )

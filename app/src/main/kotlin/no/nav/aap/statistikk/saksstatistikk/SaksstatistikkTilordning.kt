@@ -7,7 +7,7 @@ import no.nav.aap.statistikk.oppgave.Oppgave
 import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 
-private const val AUTOMATISK_ENHET = "KELVIN_AUTOMATISK"
+internal const val AUTOMATISK_ENHET = "KELVIN_AUTOMATISK"
 private val log = LoggerFactory.getLogger(SaksstatistikkTilordning::class.java)
 
 internal data class SaksstatistikkTilordning(val ansvarligEnhetKode: String?, val saksbehandler: String?)

@@ -220,6 +220,32 @@ class BQBehandlingMapperTest {
         assertThat(resultat.ansvarligBeslutter).isNull()
     }
 
+    @ParameterizedTest
+    @CsvSource("2103,2103", "4491,SKJERMET")
+    fun `skjermet behandling viser bare Vikafossen som enhet`(oppgaveEnhet: String, forventetEnhet: String) {
+        val tidspunkt = LocalDateTime.of(2024, 1, 10, 12, 0)
+        val behandling = lagBehandling(
+            hendelser = listOf(lagBehandlingHendelse(tidspunkt = tidspunkt, avklaringsBehov = Definisjon.FATTE_VEDTAK)),
+        )
+        val oppgave = listOf(oppgavehendelseFørOvergang(tidspunkt.plusMinutes(1)).copy(enhet = oppgaveEnhet))
+            .tilOppgave()
+            .copy(behandlingReferanse = BehandlingReferanse(referanse = behandling.referanse))
+
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, listOf(oppgave), erSkjermet = true))
+
+        assertThat(resultat.ansvarligEnhetKode).isEqualTo(forventetEnhet)
+        assertThat(resultat.saksbehandler).isEqualTo("SKJERMET")
+    }
+
+    @Test
+    fun `skjermet automatisk behandling beholder enheten for automatisk behandling`() {
+        val behandling = lagBehandling(hendelser = listOf(lagBehandlingHendelse()))
+
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, erSkjermet = true))
+
+        assertThat(resultat.ansvarligEnhetKode).isEqualTo("KELVIN_AUTOMATISK")
+    }
+
     @Test
     fun `saksbehandler skal være null når oppgave ikke er reservert ennå`() {
         val behandlingRef = UUID.randomUUID()
