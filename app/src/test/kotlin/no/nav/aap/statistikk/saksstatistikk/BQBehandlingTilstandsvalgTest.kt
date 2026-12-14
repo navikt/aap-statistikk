@@ -10,6 +10,7 @@ import no.nav.aap.statistikk.behandling.SøknadsFormat
 import no.nav.aap.statistikk.behandling.TypeBehandling
 import no.nav.aap.statistikk.behandling.Versjon
 import no.nav.aap.statistikk.behandling.tilDomene
+import no.nav.aap.statistikk.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.statistikk.person.Ident
 import no.nav.aap.statistikk.person.Person
 import no.nav.aap.statistikk.sak.Sak
@@ -72,7 +73,6 @@ class BQBehandlingTilstandsvalgTest {
                 behandlingResultat = null,
                 resultatBegrunnelse = "Historikkens returårsak",
                 ansvarligEnhetKode = "KELVIN_AUTOMATISK",
-                sakYtelse = "AAP",
                 erResending = false,
             ),
         )
@@ -131,7 +131,6 @@ class BQBehandlingTilstandsvalgTest {
                 behandlingResultat = "AVSLAG",
                 resultatBegrunnelse = null,
                 ansvarligEnhetKode = "KELVIN_AUTOMATISK",
-                sakYtelse = "AAP",
                 erResending = false,
             ),
         )
@@ -190,7 +189,6 @@ class BQBehandlingTilstandsvalgTest {
                 behandlingResultat = "UDEFINERT",
                 resultatBegrunnelse = null,
                 ansvarligEnhetKode = "KELVIN_AUTOMATISK",
-                sakYtelse = "AAP",
                 erResending = false,
             ),
         )
@@ -216,7 +214,7 @@ class BQBehandlingTilstandsvalgTest {
         opprettetTid = tidspunkt,
         oppdatertTidspunkt = tidspunkt.plusMinutes(3),
         opprettetAv = "Oppretter",
-        årsakTilOpprettelse = "SØKNAD",
+        årsakTilOpprettelse = ÅrsakTilOpprettelse.SØKNAD,
         tilstand = BehandlingTilstand(
             status = BehandlingStatus.UTREDES,
             mottattTid = tidspunkt.minusDays(1),

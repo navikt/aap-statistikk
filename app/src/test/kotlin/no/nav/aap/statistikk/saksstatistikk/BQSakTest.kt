@@ -30,7 +30,6 @@ class BQSakTest {
         behandlingStatus = "UNDER_BEHANDLING",
         behandlingÅrsak = "SØKNAD",
         ansvarligEnhetKode = ansvarligEnhetKode,
-        sakYtelse = "AAP",
         resultatBegrunnelse = null,
         erResending = false,
     )

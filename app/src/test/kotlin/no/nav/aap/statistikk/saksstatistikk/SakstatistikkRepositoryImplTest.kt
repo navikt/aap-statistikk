@@ -46,7 +46,6 @@ class SakstatistikkRepositoryImplTest {
         behandlingStatus = "UNDER_BEHANDLING",
         behandlingÅrsak = "SØKNAD",
         ansvarligEnhetKode = "1337",
-        sakYtelse = "AAP",
         behandlingResultat = "AX",
         resultatBegrunnelse = "BEGRUNNELSE",
         erResending = true,

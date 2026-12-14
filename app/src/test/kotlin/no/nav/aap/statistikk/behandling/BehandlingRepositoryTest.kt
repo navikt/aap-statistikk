@@ -63,7 +63,7 @@ class BehandlingRepositoryTest {
             opprettetTid = LocalDateTime.now(),
             relaterteIdenter = relaterteIdenter,
             årsaker = listOf(Vurderingsbehov.SØKNAD, Vurderingsbehov.G_REGULERING),
-            årsakTilOpprettelse = "SØKNAD",
+            årsakTilOpprettelse = ÅrsakTilOpprettelse.SØKNAD,
             oppdatertTidspunkt = LocalDateTime.now(clock).minusMinutes(1),
             opprettetAv = "Saksbehandler",
             tilstand = BehandlingTilstand(

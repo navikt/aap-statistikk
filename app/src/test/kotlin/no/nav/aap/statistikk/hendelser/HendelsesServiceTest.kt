@@ -48,6 +48,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.*
+import no.nav.aap.statistikk.behandling.ÅrsakTilOpprettelse as DomeneÅrsakTilOpprettelse
 
 class HendelsesServiceTest {
     @Test
@@ -90,7 +91,7 @@ class HendelsesServiceTest {
                 sak = sak,
                 typeBehandling = TypeBehandling.Førstegangsbehandling,
                 opprettetTid = LocalDateTime.now().minusWeeks(4),
-                årsakTilOpprettelse = "SØKNAD",
+                årsakTilOpprettelse = DomeneÅrsakTilOpprettelse.SØKNAD,
                 tilstand = BehandlingTilstand(
                     status = BehandlingStatus.AVSLUTTET,
                     mottattTid = LocalDateTime.now().minusWeeks(4).truncatedTo(ChronoUnit.SECONDS),
@@ -136,7 +137,7 @@ class HendelsesServiceTest {
 
         val uthentet = behandlingRepository.hentMedHistorikk(behandlingReferanse)
         assertThat(uthentet).isNotNull()
-        assertThat(uthentet?.årsakTilOpprettelse).isEqualTo("SØKNAD")
+        assertThat(uthentet?.årsakTilOpprettelse).isEqualTo(DomeneÅrsakTilOpprettelse.SØKNAD)
         assertThat(uthentet!!.relatertBehandlingId).isNotNull()
 
         assertThat(hendelsePublisher.hendelser)

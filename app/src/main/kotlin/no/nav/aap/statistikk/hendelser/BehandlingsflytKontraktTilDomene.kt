@@ -76,9 +76,11 @@ import no.nav.aap.statistikk.behandling.Vurderingsbehov.VURDER_AVSLAG_11_27
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.VURDER_FRITAK_MELDEPLIKT
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.VURDER_KRAV
 import no.nav.aap.statistikk.behandling.Vurderingsbehov.VURDER_RETTIGHETSPERIODE
+import no.nav.aap.statistikk.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.statistikk.meldekort.ArbeidIPerioder
 import no.nav.aap.statistikk.meldekort.Meldekort
 import no.nav.aap.verdityper.dokument.Kanal
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.ÅrsakTilOpprettelse as KontraktÅrsakTilOpprettelse
 
 fun no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling.tilDomene(): TypeBehandling = when (this) {
     no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling.Førstegangsbehandling -> TypeBehandling.Førstegangsbehandling
@@ -90,6 +92,40 @@ fun no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling.tilDomene(): T
     no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling.Aktivitetsplikt -> TypeBehandling.Aktivitetsplikt
     no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling.Aktivitetsplikt11_9 -> TypeBehandling.Aktivitetsplikt11_9
     no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling.Utenlandsopphold -> TypeBehandling.Utenlandsopphold
+}
+
+@Suppress("CyclomaticComplexMethod")
+fun KontraktÅrsakTilOpprettelse.tilDomene(): ÅrsakTilOpprettelse = when (this) {
+    KontraktÅrsakTilOpprettelse.SØKNAD -> ÅrsakTilOpprettelse.SØKNAD
+    KontraktÅrsakTilOpprettelse.MANUELL_OPPRETTELSE -> ÅrsakTilOpprettelse.MANUELL_OPPRETTELSE
+    KontraktÅrsakTilOpprettelse.HELSEOPPLYSNINGER -> ÅrsakTilOpprettelse.HELSEOPPLYSNINGER
+    KontraktÅrsakTilOpprettelse.ANNET_RELEVANT_DOKUMENT -> ÅrsakTilOpprettelse.ANNET_RELEVANT_DOKUMENT
+    KontraktÅrsakTilOpprettelse.OMGJØRING_ETTER_KLAGE -> ÅrsakTilOpprettelse.OMGJØRING_ETTER_KLAGE
+    KontraktÅrsakTilOpprettelse.OMGJØRING_ETTER_SVAR_FRA_KLAGEINSTANS ->
+        ÅrsakTilOpprettelse.OMGJØRING_ETTER_SVAR_FRA_KLAGEINSTANS
+    KontraktÅrsakTilOpprettelse.ENDRING_I_REGISTERDATA -> ÅrsakTilOpprettelse.ENDRING_I_REGISTERDATA
+    KontraktÅrsakTilOpprettelse.BARNETILLEGG_SATSENDRING -> ÅrsakTilOpprettelse.BARNETILLEGG_SATSENDRING
+    KontraktÅrsakTilOpprettelse.FASTSATT_PERIODE_PASSERT -> ÅrsakTilOpprettelse.FASTSATT_PERIODE_PASSERT
+    KontraktÅrsakTilOpprettelse.FRITAK_MELDEPLIKT -> ÅrsakTilOpprettelse.FRITAK_MELDEPLIKT
+    KontraktÅrsakTilOpprettelse.MELDEKORT -> ÅrsakTilOpprettelse.MELDEKORT
+    KontraktÅrsakTilOpprettelse.AKTIVITETSMELDING -> ÅrsakTilOpprettelse.AKTIVITETSMELDING
+    KontraktÅrsakTilOpprettelse.UTVID_VEDTAKSLENGDE -> ÅrsakTilOpprettelse.UTVID_VEDTAKSLENGDE
+    KontraktÅrsakTilOpprettelse.MIGRER_RETTIGHETSPERIODE -> ÅrsakTilOpprettelse.MIGRER_RETTIGHETSPERIODE
+    KontraktÅrsakTilOpprettelse.G_REGULERING -> ÅrsakTilOpprettelse.G_REGULERING
+    KontraktÅrsakTilOpprettelse.OPPFØLGINGSOPPGAVE -> ÅrsakTilOpprettelse.OPPFØLGINGSOPPGAVE
+    KontraktÅrsakTilOpprettelse.OPPFØLGINGSOPPGAVE_SAMORDNING_GRADERING ->
+        ÅrsakTilOpprettelse.OPPFØLGINGSOPPGAVE_SAMORDNING_GRADERING
+    KontraktÅrsakTilOpprettelse.SVAR_FRA_KLAGEINSTANS -> ÅrsakTilOpprettelse.SVAR_FRA_KLAGEINSTANS
+    KontraktÅrsakTilOpprettelse.KLAGE -> ÅrsakTilOpprettelse.KLAGE
+    KontraktÅrsakTilOpprettelse.AKTIVITETSPLIKT -> ÅrsakTilOpprettelse.AKTIVITETSPLIKT
+    KontraktÅrsakTilOpprettelse.AKTIVITETSPLIKT_11_9 -> ÅrsakTilOpprettelse.AKTIVITETSPLIKT_11_9
+    KontraktÅrsakTilOpprettelse.SØKNAD_UTENLANDSOPPHOLD -> ÅrsakTilOpprettelse.SØKNAD_UTENLANDSOPPHOLD
+    KontraktÅrsakTilOpprettelse.TILBAKEKREVING_HENDELSE -> ÅrsakTilOpprettelse.TILBAKEKREVING_HENDELSE
+    KontraktÅrsakTilOpprettelse.FAGSYSTEMINFO_BEHOV_HENDELSE -> ÅrsakTilOpprettelse.FAGSYSTEMINFO_BEHOV_HENDELSE
+    KontraktÅrsakTilOpprettelse.UFØRE_VEDTAK_HENDELSE -> ÅrsakTilOpprettelse.UFØRE_VEDTAK_HENDELSE
+    KontraktÅrsakTilOpprettelse.MIGRERING_FRA_ARENA -> ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA
+    KontraktÅrsakTilOpprettelse.KORRIGER_SØKNADSDATO -> ÅrsakTilOpprettelse.KORRIGER_SØKNADSDATO
+    KontraktÅrsakTilOpprettelse.UDEFINERT -> ÅrsakTilOpprettelse.UDEFINERT
 }
 
 fun Status.tilDomene(): BehandlingStatus = when (this) {

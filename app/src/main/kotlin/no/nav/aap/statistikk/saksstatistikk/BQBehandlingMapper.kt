@@ -54,8 +54,8 @@ object BQBehandlingMapper {
         val oppgaveDriverEndretTid = sisteSnapshot?.kilde == Kilde.Oppgave
         log.info(
             "Siste snapshot av type: ${sisteSnapshot?.kilde}, tidspunkt: ${sisteSnapshot?.tidspunkt}. " +
-                "behandling.oppdatertTidspunkt: ${behandling.oppdatertTidspunkt()}. " +
-                "Antall oppgaver: ${oppgaver.size}.",
+                    "behandling.oppdatertTidspunkt: ${behandling.oppdatertTidspunkt()}. " +
+                    "Antall oppgaver: ${oppgaver.size}.",
         )
         if (oppgaveDriverEndretTid) {
             val alleSnapshots = snapshots.joinToString(" | ") {
@@ -86,8 +86,8 @@ object BQBehandlingMapper {
             if (tidligereBehandlingMetoderForSaksbehandler.isNotEmpty()) {
                 log.warn(
                     "Saksbehandler $saksbehandler har hatt behandlingmetode $behandlingMetode, " +
-                        "men hadde tidligere $tidligereBehandlingMetoderForSaksbehandler for behandling $behandlingReferanse og saksnummer ${sak.saksnummer}. " +
-                        "Mulig feil i saksbehandler-utledning.",
+                            "men hadde tidligere $tidligereBehandlingMetoderForSaksbehandler for behandling $behandlingReferanse og saksnummer ${sak.saksnummer}. " +
+                            "Mulig feil i saksbehandler-utledning.",
                 )
             }
         }
@@ -176,8 +176,8 @@ object BQBehandlingMapper {
         val tilstand = behandling.nåværendeTilstand()
         val behandlingReferanse = behandling.referanse
 
-        val behandlingType = behandling.typeBehandling.toString().uppercase()
-        val behandlingÅrsak = årsakTilOpprettelse ?: behandling.årsaker.prioriterÅrsaker().name
+        val behandlingType = utledBehandlingType(behandling)
+        val behandlingÅrsak = årsakTilOpprettelse?.name ?: behandling.årsaker.prioriterÅrsaker().name
 
         // behandlingStatus er allerede sikret å holde seg innenfor grensen, jf. ÅrsakTilSattPåVent.kortKode.
         // De øvrige feltene har foreløpig ingen tilsvarende kortkode-løsning, så vi sikrer i det minste
@@ -211,9 +211,16 @@ object BQBehandlingMapper {
             behandlingResultat = behandlingResultat,
             resultatBegrunnelse = resultatBegrunnelse(hendelser),
             ansvarligEnhetKode = aktørOgEnhet.ansvarligEnhetKode,
-            sakYtelse = "AAP",
             erResending = false,
         )
+    }
+
+    private fun utledBehandlingType(behandling: Behandling): String {
+        return behandling.typeBehandling.toString().uppercase().let {
+            if (behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA) {
+                it + "_MIGRERT"
+            } else it
+        }
     }
 
     /**
@@ -238,11 +245,11 @@ object BQBehandlingMapper {
     ): String? = when (behandling.behandlingStatus()) {
         BehandlingStatus.OPPRETTET,
         BehandlingStatus.UTREDES,
-        -> null
+            -> null
 
         BehandlingStatus.IVERKSETTES,
         BehandlingStatus.AVSLUTTET,
-        -> {
+            -> {
             val behandlingReferanse = behandling.referanse
             val resultat = behandling.resultatFraSisteHendelse()
 
@@ -257,7 +264,7 @@ object BQBehandlingMapper {
     private fun kreverMaksLengdeKodeverksfelt(feltNavn: String, verdi: String?) {
         require(verdi == null || verdi.length < MAKS_LENGDE_KODEVERKSFELT) {
             "$feltNavn er lengre enn $MAKS_LENGDE_KODEVERKSFELT tegn (${verdi?.length}), " +
-                "Team Sak tåler ikke dette. Verdi: $verdi"
+                    "Team Sak tåler ikke dette. Verdi: $verdi"
         }
     }
 

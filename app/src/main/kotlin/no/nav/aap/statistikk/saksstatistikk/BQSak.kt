@@ -41,10 +41,11 @@ data class BQBehandling(
     val behandlingResultat: String? = null,
     val resultatBegrunnelse: String?,
     val ansvarligEnhetKode: String?,
-    val sakYtelse: String,
     val erResending: Boolean,
 ) : Comparable<BQBehandling> {
     private val logger = LoggerFactory.getLogger(javaClass)
+
+    val sakYtelse = "AAP"
 
     init {
         require(behandlingType.uppercase() == behandlingType)

@@ -25,7 +25,7 @@ data class Behandling(
     val relatertBehandlingId: BehandlingId? = null,
     val snapShotId: Long? = null,
     val årsaker: List<Vurderingsbehov> = listOf(),
-    val årsakTilOpprettelse: String? = null,
+    val årsakTilOpprettelse: ÅrsakTilOpprettelse? = null,
     private val oppdatertTidspunkt: LocalDateTime? = null,
     val hendelser: List<BehandlingHendelse> = listOf(),
     val opprettetAv: String? = null,
