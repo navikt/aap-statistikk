@@ -50,6 +50,26 @@ class SaksstatistikkHistorikkTest {
     }
 
     @Test
+    fun `fletting skjuler Vikafossen på flere eldre tidspunkter frem til en rad matcher`() {
+        val vikafossen = grunnlag.copy(
+            endretTid = start.plusSeconds(2),
+            ansvarligEnhetKode = "2103",
+            saksbehandler = "SKJERMET",
+        )
+
+        val tidspunktForTreff = vikafossen.endretTid.minusNanos(5_000_000)
+        val originale = listOf(start, start.plusSeconds(1), tidspunktForTreff)
+            .map { grunnlag.copy(endretTid = it) }
+
+        val resultat = flettSaksstatistikkHistorikk(originale, listOf(vikafossen))
+
+        assertThat(resultat).containsExactly(
+            vikafossen.copy(endretTid = start, ansvarligEnhetKode = "SKJERMET"),
+            vikafossen.copy(endretTid = tidspunktForTreff),
+        )
+    }
+
+    @Test
     fun `et gammelt tidspunkt etter flere nye hendelser bruker den første og beholder resten`() {
         val første = grunnlag.copy(endretTid = start.plusSeconds(1), saksbehandler = "Z111111")
         val andre = grunnlag.copy(endretTid = start.plusSeconds(2), saksbehandler = "Z222222")

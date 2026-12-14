@@ -4,60 +4,83 @@ import java.time.Duration
 import java.time.LocalDateTime
 import java.util.LinkedList
 
+/**
+ * Bygger historikk for resending fra [originaleHendelser], som er tidligere lagrede
+ * statistikkrader, og [oppdaterteHendelser], som er beregnet på nytt for samme behandling.
+ *
+ * Funksjonen går gjennom de lagrede radene i tidsrekkefølge og beholder tidspunktene.
+ * For hver lagret rad velger den data slik:
+ * - Hvis det ikke er flere oppdaterte rader å koble til, brukes den siste oppdaterte raden.
+ * - Hvis den lagrede raden ligger før neste oppdaterte rad og avstanden er større enn
+ *   tidstoleransen i [nærNokITid], gjenbrukes den sist valgte oppdaterte raden hvis den finnes.
+ * - Ellers kobles den lagrede raden til neste oppdaterte rad, som gir data til den lagrede raden.
+ *
+ * Hvis ingen oppdatert rad er valgt ennå og den første er en senere skjermet
+ * Vikafossen-rad utenfor tidstoleransen, får den lagrede raden data derfra med
+ * enheten satt til `SKJERMET`. Vikafossen-raden er fortsatt tilgjengelig for å koble til en senere rad.
+ *
+ * Oppdaterte rader som ikke ble koblet til en lagret rad, legges til med sine egne tidspunkter.
+ * Funksjonen sorterer resultatet og fjerner påfølgende duplikater, selv om tidspunktene er ulike.
+ */
 internal fun flettSaksstatistikkHistorikk(
     originaleHendelser: List<BQBehandling>,
-    nyeHendelser: List<BQBehandling>,
+    oppdaterteHendelser: List<BQBehandling>,
 ): List<BQBehandling> {
-    val sorterteNye = nyeHendelser.sortedBy { it.endretTid }
-    val nyeQueue = LinkedList(sorterteNye)
+    val sorterteOppdaterteHendelser = oppdaterteHendelser.sortedBy { it.endretTid }
+    val køMedOppdaterteHendelser = LinkedList(sorterteOppdaterteHendelser)
 
-    var forrigeNye: BQBehandling? = null
-    val originaleMedNyData = originaleHendelser
+    var sistBrukteOppdaterte: BQBehandling? = null
+    val originaleMedOppdaterteData = originaleHendelser
         .sorted()
         .map { original ->
-            val neste = nyeQueue.peek()
-            val forrige = forrigeNye
-            if (forrige == null && neste != null &&
-                neste.endretTid.isAfter(original.endretTid) && !nærNokITid(original.endretTid, neste.endretTid) &&
-                neste.ansvarligEnhetKode == NAV_VIKAFOSSEN && neste.saksbehandler == SKJERMET
-            ) {
-                return@map neste.copy(endretTid = original.endretTid, ansvarligEnhetKode = SKJERMET)
-            }
-            val valgt = when {
-                neste == null -> sorterteNye.last()
+            val førsteOppdaterteIKøen = køMedOppdaterteHendelser.peek()
+            val originalErFørKøhodet = førsteOppdaterteIKøen != null &&
+                original.endretTid.isBefore(førsteOppdaterteIKøen.endretTid) &&
+                !nærNokITid(original.endretTid, førsteOppdaterteIKøen.endretTid)
 
-                !nærNokITid(original.endretTid, neste.endretTid) &&
-                    original.endretTid.isBefore(neste.endretTid) &&
-                    forrige != null -> forrige
-
-                else -> nyeQueue.poll()
+            val vikafossenRadSomMåMaskeres = førsteOppdaterteIKøen?.takeIf {
+                sistBrukteOppdaterte == null && originalErFørKøhodet &&
+                    it.ansvarligEnhetKode == NAV_VIKAFOSSEN && it.saksbehandler == SKJERMET
             }
-            forrigeNye = valgt
-            valgt.copy(endretTid = original.endretTid)
+
+            if (vikafossenRadSomMåMaskeres != null) {
+                vikafossenRadSomMåMaskeres.copy(
+                    endretTid = original.endretTid,
+                    ansvarligEnhetKode = SKJERMET,
+                )
+            } else {
+                val oppdatertGrunnlag = when {
+                    førsteOppdaterteIKøen == null -> sorterteOppdaterteHendelser.last()
+                    originalErFørKøhodet && sistBrukteOppdaterte != null -> sistBrukteOppdaterte
+                    else -> køMedOppdaterteHendelser.poll()
+                }
+                sistBrukteOppdaterte = oppdatertGrunnlag
+                oppdatertGrunnlag.copy(endretTid = original.endretTid)
+            }
         }
 
     // Gamle tidspunkter bevares før påfølgende duplikater fjernes.
     check(
-        originaleMedNyData.map { it.endretTid }
+        originaleMedOppdaterteData.map { it.endretTid }
             .toSet() == originaleHendelser.map { it.endretTid }.toSet(),
     )
 
-    return (nyeQueue.toList() + originaleMedNyData).sorted()
-        .fold(listOf()) { acc, curr ->
-            val forrige = acc.lastOrNull()
-            if (forrige == null) {
-                acc + curr
+    return (køMedOppdaterteHendelser.toList() + originaleMedOppdaterteData).sorted()
+        .fold(listOf()) { beholdte, hendelse ->
+            val sisteBeholdte = beholdte.lastOrNull()
+            if (sisteBeholdte == null) {
+                beholdte + hendelse
             } else {
-                if (forrige.ansesSomDuplikat(curr)) {
-                    acc
+                if (sisteBeholdte.ansesSomDuplikat(hendelse)) {
+                    beholdte
                 } else {
-                    acc + curr
+                    beholdte + hendelse
                 }
             }
         }
 }
 
-internal fun nærNokITid(originalTid: LocalDateTime, nyTid: LocalDateTime): Boolean {
-    val duration = Duration.between(originalTid, nyTid)
-    return duration.abs().toMillis() <= 10
+internal fun nærNokITid(førsteTid: LocalDateTime, andreTid: LocalDateTime): Boolean {
+    val avstand = Duration.between(førsteTid, andreTid)
+    return avstand.abs().toMillis() <= 10
 }
