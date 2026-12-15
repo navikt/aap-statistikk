@@ -179,7 +179,7 @@ class SaksStatistikkService(
      * For hvert tidspunkt `t`:
      * - Ligger et snapshot-tidspunkt innenfor 10 ms (se [nærNokITid]), regnes tilstanden ut der.
      * - Er `t` før første behandlingshendelse, regnes tilstanden ut ved første behandlingshendelse.
-     * - Raden får `endretTid = t`. Finnes ingen oppgave ennå, kan enheten bli `null`.
+     * - Raden får `endretTid = t`. Oppgavene er slik vanlig flyt ville sett dem (se [oppgaverSomVanligFlytSer]).
      * Like rader etter hverandre (se [BQBehandling.ansesSomDuplikat]) fjernes.
      */
     fun alleHendelserPåBehandling(
@@ -213,10 +213,11 @@ class SaksStatistikkService(
 
         val rader = tidspunkter.map { tidspunkt ->
             val utregnetPå = utregningstidspunkt(tidspunkt)
+            val behandlingPåTidspunkt = behandling.påTidspunkt(utregnetPå)
             val grunnlag = hentGrunnlag(
-                behandling = behandling.påTidspunkt(utregnetPå),
+                behandling = behandlingPåTidspunkt,
                 erSkjermet = erSkjermet,
-                oppgaver = oppgaver.mapNotNull { it.påTidspunkt(utregnetPå) },
+                oppgaver = oppgaverSomVanligFlytSer(oppgaver, behandling, utregnetPå),
             )
             BQBehandlingMapper.bqBehandlingForBehandling(grunnlag, utregnetPå).copy(endretTid = tidspunkt)
         }
@@ -229,6 +230,38 @@ class SaksStatistikkService(
         return rader.fold(listOf()) { acc, rad ->
             if (acc.lastOrNull()?.ansesSomDuplikat(rad) == true) acc else acc + rad
         }
+    }
+
+    /**
+     * Oppgavene slik de var på [tidspunkt]. I tillegg kommer den første oppgaven for gjeldende behov
+     * som ble opprettet etter [tidspunkt], men før behovet sluttet å være gjeldende. Den er tatt med
+     * slik den var da den ble opprettet.
+     *
+     * Mangler snapshotet enhet, henter fallbacken i [utledSaksstatistikkTilordning] enheten fra
+     * oppgaven for gjeldende behov, også når oppgaven er opprettet etter cutoff. Resending skal gi
+     * samme enhet, men ikke en enhet oppgaven fikk senere, og ikke en oppgave fra en senere runde
+     * med samme behov.
+     */
+    private fun oppgaverSomVanligFlytSer(
+        oppgaver: List<Oppgave>,
+        behandling: Behandling,
+        tidspunkt: LocalDateTime,
+    ): List<Oppgave> {
+        val påTidspunkt = oppgaver.mapNotNull { it.påTidspunkt(tidspunkt) }
+        val gjeldendeBehov = behandling.påTidspunkt(tidspunkt).nåværendeTilstand().gjeldendeAvklaringsBehov
+            ?: return påTidspunkt
+        val behovByttet = behandling.hendelser
+            .filter { it.hendelsesTidspunkt > tidspunkt && it.tilstand.gjeldendeAvklaringsBehov != gjeldendeBehov }
+            .minOfOrNull { it.hendelsesTidspunkt }
+        val nesteForGjeldendeBehov = oppgaver
+            .filter { it.avklaringsbehov == gjeldendeBehov.verdi && it.påTidspunkt(tidspunkt) == null }
+            .mapNotNull { oppgave ->
+                oppgave.hendelser.minOfOrNull { it.sendtTid }
+                    ?.takeIf { opprettet -> behovByttet == null || opprettet < behovByttet }
+                    ?.let { oppgave.påTidspunkt(it) }
+            }
+            .minByOrNull { it.sistEndret() }
+        return påTidspunkt + listOfNotNull(nesteForGjeldendeBehov)
     }
 
     private fun håndterSammeEndretTid(siste: BQBehandling, bqSak: BQBehandling): BQBehandling? =

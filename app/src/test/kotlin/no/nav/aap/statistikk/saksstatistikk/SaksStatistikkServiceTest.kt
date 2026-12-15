@@ -204,27 +204,50 @@ class SaksStatistikkServiceTest {
     }
 
     @Test
-    fun `resending bruker ikke enheten til en senere oppgave`(@Postgres dataSource: DataSource) {
+    fun `resending gir enheten oppgaven for gjeldende behov fikk ved opprettelse`(@Postgres dataSource: DataSource) {
         val start = LocalDateTime.of(2024, 1, 1, 10, 0)
         val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
         val referanse = lagreHendelser(dataSource, start)
         val behandlingId =
             dataSource.transaction { requireNotNull(BehandlingRepository(it).hentMedHistorikk(referanse)).id() }
-        dataSource.transaction { konstruerSakstatistikkService(it, clock).lagreSaksstatistikk(behandlingId) }
+        leggTilOppgaveOppdatert(dataSource, referanse, sendtTid = start.plusSeconds(10), enhet = "2103")
 
         val alleHendelser = dataSource.transaction {
             konstruerSakstatistikkService(it, clock).alleHendelserPåBehandling(behandlingId)
         }
 
-        // Oppgaven kommer på +4 s. Radene før det har ingen oppgave å hente enhet fra.
-        assertThat(alleHendelser.filter { it.endretTid < start.plusSeconds(4) }.map { it.ansvarligEnhetKode })
+        // AVKLAR_SYKDOM blir gjeldende på +3 s, og oppgaven opprettes i 0220 på +4 s.
+        // Vanlig flyt ville gitt 0220 på +3 s. Enhetsbyttet på +10 s skal ikke gjelde bakover.
+        assertThat(alleHendelser.filter { it.endretTid < start.plusSeconds(3) }.map { it.ansvarligEnhetKode })
             .isNotEmpty
             .allMatch { it == null }
+        assertThat(alleHendelser.single { it.endretTid == start.plusSeconds(3) }.ansvarligEnhetKode).isEqualTo("0220")
         assertThat(alleHendelser.single { it.endretTid == start.plusSeconds(4) }.ansvarligEnhetKode).isEqualTo("0220")
+        assertThat(alleHendelser.last().endretTid).isEqualTo(start.plusSeconds(10))
+        assertThat(alleHendelser.last().ansvarligEnhetKode).isEqualTo("2103")
     }
 
     @Test
-    fun `skjermet resending bruker ikke enheten til en senere oppgave`(@Postgres dataSource: DataSource) {
+    fun `resending bruker ikke oppgave opprettet etter at gjeldende behov er byttet`(@Postgres dataSource: DataSource) {
+        val start = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val referanse = lagreHendelser(dataSource, start, avklarSykdomAvsluttes = start.plusNanos(3_500_000_000))
+        val behandlingId =
+            dataSource.transaction { requireNotNull(BehandlingRepository(it).hentMedHistorikk(referanse)).id() }
+
+        val alleHendelser = dataSource.transaction {
+            konstruerSakstatistikkService(it, clock).alleHendelserPåBehandling(behandlingId)
+        }
+
+        // AVKLAR_SYKDOM er gjeldende fra +3 s til +3,5 s. Oppgaven opprettes først på +4 s.
+        // Uten enhet er raden på +3 s lik raden før, og blir fjernet som duplikat.
+        assertThat(alleHendelser.filter { it.endretTid < start.plusSeconds(4) }.map { it.ansvarligEnhetKode })
+            .isNotEmpty
+            .allMatch { it == null }
+    }
+
+    @Test
+    fun `skjermet resending bruker ikke senere enhetsbytte på oppgaven`(@Postgres dataSource: DataSource) {
         val start = LocalDateTime.of(2024, 1, 1, 10, 0)
         val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
         val referanse = lagreHendelser(dataSource, start)
@@ -823,6 +846,7 @@ class SaksStatistikkServiceTest {
         fun lagreHendelser(
             dataSource: DataSource,
             baseTid: LocalDateTime = LocalDateTime.of(2024, 1, 1, 10, 0),
+            avklarSykdomAvsluttes: LocalDateTime? = null,
         ): UUID {
             val behandlingReferanse = UUID.randomUUID()
             val førsteBehov = AvklaringsbehovHendelseDto(
@@ -862,32 +886,49 @@ class SaksStatistikkServiceTest {
                 )
 
                 hendelsesService.prosesserNyHendelse(førsteHendelse)
+                val førsteBehovAvsluttet = førsteBehov.copy(
+                    status = AvklaringsbehovStatus.AVSLUTTET,
+                    endringer = førsteBehov.endringer + EndringDTO(
+                        status = AvklaringsbehovStatus.AVSLUTTET,
+                        tidsstempel = baseTid.plusSeconds(3),
+                        endretAv = "Bork",
+                    ),
+                )
+                val avklarSykdom = AvklaringsbehovHendelseDto(
+                    avklaringsbehovDefinisjon = Definisjon.AVKLAR_SYKDOM,
+                    status = AvklaringsbehovStatus.OPPRETTET,
+                    endringer = listOf(
+                        EndringDTO(
+                            status = AvklaringsbehovStatus.OPPRETTET,
+                            tidsstempel = baseTid.plusSeconds(3),
+                            endretAv = "Bjork",
+                        ),
+                    ),
+                )
                 hendelsesService.prosesserNyHendelse(
                     førsteHendelse.copy(
-                        avklaringsbehov = listOf(
-                            førsteBehov.copy(
-                                status = AvklaringsbehovStatus.AVSLUTTET,
-                                endringer = førsteBehov.endringer + EndringDTO(
+                        avklaringsbehov = listOf(førsteBehovAvsluttet, avklarSykdom),
+                        hendelsesTidspunkt = baseTid.plusSeconds(3),
+                    ),
+                )
+                if (avklarSykdomAvsluttes != null) {
+                    hendelsesService.prosesserNyHendelse(
+                        førsteHendelse.copy(
+                            avklaringsbehov = listOf(
+                                førsteBehovAvsluttet,
+                                avklarSykdom.copy(
                                     status = AvklaringsbehovStatus.AVSLUTTET,
-                                    tidsstempel = baseTid.plusSeconds(3),
-                                    endretAv = "Bork",
-                                ),
-                            ),
-                            AvklaringsbehovHendelseDto(
-                                avklaringsbehovDefinisjon = Definisjon.AVKLAR_SYKDOM,
-                                status = AvklaringsbehovStatus.OPPRETTET,
-                                endringer = listOf(
-                                    EndringDTO(
-                                        status = AvklaringsbehovStatus.OPPRETTET,
-                                        tidsstempel = baseTid.plusSeconds(3),
+                                    endringer = avklarSykdom.endringer + EndringDTO(
+                                        status = AvklaringsbehovStatus.AVSLUTTET,
+                                        tidsstempel = avklarSykdomAvsluttes,
                                         endretAv = "Bjork",
                                     ),
                                 ),
                             ),
+                            hendelsesTidspunkt = avklarSykdomAvsluttes,
                         ),
-                        hendelsesTidspunkt = baseTid.plusSeconds(3),
-                    ),
-                )
+                    )
+                }
 
                 val enhet = Enhet(
                     EnhetRepositoryImpl(it).lagreEnhet(Enhet(null, "0220")),
