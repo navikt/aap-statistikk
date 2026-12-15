@@ -6,7 +6,7 @@ oppgave = "0.0.226"
 utbetaling = "0.0.143"
 postmottak = "6.0.17"
 
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 googleCloudBigquery = "2.71.0"
 
 [libraries]
