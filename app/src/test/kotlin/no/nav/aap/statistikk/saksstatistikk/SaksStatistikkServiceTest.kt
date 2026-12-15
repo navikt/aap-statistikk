@@ -28,6 +28,7 @@ import no.nav.aap.statistikk.oppgave.OppgaveHendelse
 import no.nav.aap.statistikk.oppgave.OppgaveHendelseRepositoryImpl
 import no.nav.aap.statistikk.oppgave.OppgaveRepositoryImpl
 import no.nav.aap.statistikk.oppgave.Oppgavestatus
+import no.nav.aap.statistikk.person.Ident
 import no.nav.aap.statistikk.person.PersonRepository
 import no.nav.aap.statistikk.person.PersonService
 import no.nav.aap.statistikk.sak.SakRepositoryImpl
@@ -158,7 +159,8 @@ class SaksStatistikkServiceTest {
         }
 
         val alleHendelser = dataSource.transaction {
-            konstruerSakstatistikkService(it, clock).alleHendelserPåBehandling(behandlingId)
+            konstruerSakstatistikkService(it, clock)
+                .alleHendelserPåBehandling(behandlingId, medSnapshotTidspunkter = false)
         }
 
         assertThat(alleHendelser.map { it.endretTid }).containsExactly(start, start.plusSeconds(4))
@@ -171,10 +173,175 @@ class SaksStatistikkServiceTest {
             .isEqualTo(publiserte.last())
 
         dataSource.transaction { conn ->
-            assertThat(konstruerSakstatistikkService(conn, clock).alleHendelserPåBehandling(behandlingId))
-                .isEqualTo(alleHendelser)
+            assertThat(
+                konstruerSakstatistikkService(conn, clock)
+                    .alleHendelserPåBehandling(behandlingId, medSnapshotTidspunkter = false),
+            ).isEqualTo(alleHendelser)
             assertThat(SakstatistikkRepositoryImpl(conn).hentAlleHendelserPåBehandling(referanse).map { it.endretTid })
                 .containsExactly(start, start.plusSeconds(4), start.plusSeconds(5))
+        }
+    }
+
+    @Test
+    fun `resending gir eldre rader enheten de hadde da, og ny rad for senere enhetsbytte`(
+        @Postgres dataSource: DataSource,
+    ) {
+        val start = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val referanse = lagreHendelser(dataSource, start)
+        val behandlingId =
+            dataSource.transaction { requireNotNull(BehandlingRepository(it).hentMedHistorikk(referanse)).id() }
+        dataSource.transaction { konstruerSakstatistikkService(it, clock).lagreSaksstatistikk(behandlingId) }
+        leggTilOppgaveOppdatert(dataSource, referanse, sendtTid = start.plusSeconds(10), enhet = "2103")
+
+        val alleHendelser = dataSource.transaction {
+            konstruerSakstatistikkService(it, clock).alleHendelserPåBehandling(behandlingId)
+        }
+
+        assertThat(alleHendelser.single { it.endretTid == start.plusSeconds(4) }.ansvarligEnhetKode).isEqualTo("0220")
+        assertThat(alleHendelser.last().endretTid).isEqualTo(start.plusSeconds(10))
+        assertThat(alleHendelser.last().ansvarligEnhetKode).isEqualTo("2103")
+    }
+
+    @Test
+    fun `resending bruker ikke enheten til en senere oppgave`(@Postgres dataSource: DataSource) {
+        val start = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val referanse = lagreHendelser(dataSource, start)
+        val behandlingId =
+            dataSource.transaction { requireNotNull(BehandlingRepository(it).hentMedHistorikk(referanse)).id() }
+        dataSource.transaction { konstruerSakstatistikkService(it, clock).lagreSaksstatistikk(behandlingId) }
+
+        val alleHendelser = dataSource.transaction {
+            konstruerSakstatistikkService(it, clock).alleHendelserPåBehandling(behandlingId)
+        }
+
+        // Oppgaven kommer på +4 s. Radene før det har ingen oppgave å hente enhet fra.
+        assertThat(alleHendelser.filter { it.endretTid < start.plusSeconds(4) }.map { it.ansvarligEnhetKode })
+            .isNotEmpty
+            .allMatch { it == null }
+        assertThat(alleHendelser.single { it.endretTid == start.plusSeconds(4) }.ansvarligEnhetKode).isEqualTo("0220")
+    }
+
+    @Test
+    fun `skjermet resending bruker ikke enheten til en senere oppgave`(@Postgres dataSource: DataSource) {
+        val start = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val referanse = lagreHendelser(dataSource, start)
+        val behandlingId =
+            dataSource.transaction { requireNotNull(BehandlingRepository(it).hentMedHistorikk(referanse)).id() }
+        leggTilOppgaveOppdatert(dataSource, referanse, sendtTid = start.plusSeconds(10), enhet = "2103")
+        val pdl = FakePdlGateway(identerHemmelig = mapOf(Ident("1233456") to true))
+
+        val alleHendelser = dataSource.transaction {
+            konstruerSakstatistikkService(it, clock, pdl).alleHendelserPåBehandling(behandlingId)
+        }
+
+        assertThat(alleHendelser.filter { it.endretTid < start.plusSeconds(10) }.map { it.ansvarligEnhetKode })
+            .isNotEmpty
+            .containsOnly("SKJERMET")
+        assertThat(alleHendelser.last().endretTid).isEqualTo(start.plusSeconds(10))
+        assertThat(alleHendelser.last().ansvarligEnhetKode).isEqualTo("2103")
+    }
+
+    @Test
+    fun `uten snapshot-tidspunkter sendes bare lagrede tidspunkter på nytt`(@Postgres dataSource: DataSource) {
+        val start = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val referanse = lagreHendelser(dataSource, start)
+        val behandlingId =
+            dataSource.transaction { requireNotNull(BehandlingRepository(it).hentMedHistorikk(referanse)).id() }
+        dataSource.transaction { konstruerSakstatistikkService(it, clock).lagreSaksstatistikk(behandlingId) }
+        leggTilOppgaveOppdatert(dataSource, referanse, sendtTid = start.plusSeconds(10), enhet = "2103")
+
+        val (utenSnapshots, medSnapshots) = dataSource.transaction {
+            val service = konstruerSakstatistikkService(it, clock)
+            service.alleHendelserPåBehandling(behandlingId, medSnapshotTidspunkter = false) to
+                service.alleHendelserPåBehandling(behandlingId)
+        }
+
+        assertThat(utenSnapshots.map { it.endretTid }).containsExactly(start, start.plusSeconds(4))
+        assertThat(medSnapshots.map { it.endretTid }).contains(start.plusSeconds(10))
+    }
+
+    @Test
+    fun `lagret endretTid litt før hendelsen gir tilstanden etter hendelsen`(@Postgres dataSource: DataSource) {
+        val start = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val referanse = lagreHendelser(dataSource, start)
+        val behandlingId =
+            dataSource.transaction { requireNotNull(BehandlingRepository(it).hentMedHistorikk(referanse)).id() }
+        val lagretTid = start.plusSeconds(4).minusNanos(5_000_000)
+        dataSource.transaction {
+            SakstatistikkRepositoryImpl(it).lagre(
+                lagTestBQBehandling(behandlingUUID = referanse, endretTid = lagretTid, registrertTid = start),
+            )
+        }
+
+        val alleHendelser = dataSource.transaction {
+            konstruerSakstatistikkService(it, clock)
+                .alleHendelserPåBehandling(behandlingId, medSnapshotTidspunkter = false)
+        }
+
+        val rad = alleHendelser.single { it.endretTid == lagretTid }
+        assertThat(rad.saksbehandler).isEqualTo("Z123456")
+        assertThat(rad.ansvarligEnhetKode).isEqualTo("0220")
+    }
+
+    @Test
+    fun `lagret tidspunkt før første behandlingshendelse bruker første behandlingshendelse`(
+        @Postgres dataSource: DataSource,
+    ) {
+        val start = LocalDateTime.of(2024, 1, 1, 10, 0)
+        val clock = Clock.fixed(start.plusDays(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val referanse = lagreHendelser(dataSource, start)
+        val behandlingId =
+            dataSource.transaction { requireNotNull(BehandlingRepository(it).hentMedHistorikk(referanse)).id() }
+        val lagretTid = start.minusMinutes(1)
+        dataSource.transaction {
+            SakstatistikkRepositoryImpl(it).lagre(
+                lagTestBQBehandling(
+                    behandlingUUID = referanse,
+                    endretTid = lagretTid,
+                    registrertTid = lagretTid,
+                    behandlingStatus = "GAMMEL",
+                ),
+            )
+        }
+
+        val alleHendelser = dataSource.transaction {
+            konstruerSakstatistikkService(it, clock)
+                .alleHendelserPåBehandling(behandlingId, medSnapshotTidspunkter = false)
+        }
+
+        assertThat(alleHendelser.single().endretTid).isEqualTo(lagretTid)
+        assertThat(alleHendelser.single().behandlingStatus).isEqualTo("UNDER_BEHANDLING")
+    }
+
+    private fun leggTilOppgaveOppdatert(
+        dataSource: DataSource,
+        referanse: UUID,
+        sendtTid: LocalDateTime,
+        enhet: String,
+    ) {
+        dataSource.transaction {
+            OppgaveHendelseRepositoryImpl(it).lagreHendelse(
+                OppgaveHendelse(
+                    hendelse = HendelseType.OPPDATERT,
+                    oppgaveId = 1L,
+                    mottattTidspunkt = sendtTid,
+                    behandlingRef = referanse,
+                    enhet = enhet,
+                    avklaringsbehovKode = Definisjon.AVKLAR_SYKDOM.kode.name,
+                    status = Oppgavestatus.OPPRETTET,
+                    reservertAv = "Z123456",
+                    reservertTidspunkt = sendtTid,
+                    opprettetTidspunkt = sendtTid,
+                    endretTidspunkt = sendtTid,
+                    sendtTid = sendtTid,
+                    versjon = 2L,
+                ),
+            )
         }
     }
 
