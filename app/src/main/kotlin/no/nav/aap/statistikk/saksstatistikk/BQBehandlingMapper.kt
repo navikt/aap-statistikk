@@ -11,7 +11,8 @@ import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-private const val SKJERMET_ENHET = "-5"
+private const val SKJERMET = "SKJERMET"
+private const val NAV_VIKAFOSSEN = "2103"
 
 // Team Sak tåler maks 100 tegn for dimensjons-/kodeverksfeltene
 // (behandling_status, behandling_type, behandling_resultat, behandlingmetode, behandling_aarsak).
@@ -24,6 +25,13 @@ data class SaksstatistikkGrunnlag(
     val oppgaver: List<Oppgave>,
     val rettighetstyper: List<RettighetstypePeriode>,
     val tekniskTid: LocalDateTime,
+)
+
+private data class SaksstatistikkAktørOgEnhet(
+    val ansvarligEnhetKode: String?,
+    val saksbehandler: String?,
+    val opprettetAv: String,
+    val ansvarligBeslutter: String?,
 )
 
 object BQBehandlingMapper {
@@ -56,19 +64,8 @@ object BQBehandlingMapper {
             log.info("Oppgave driver endretTid. Alle snapshots: $alleSnapshots")
         }
 
-        val tilordning =
-            if (erSkjermet) {
-                SaksstatistikkTilordning(ansvarligEnhetKode = SKJERMET_ENHET, saksbehandler = SKJERMET_ENHET)
-            } else {
-                utledSaksstatistikkTilordning(
-                    behandling,
-                    snapshots,
-                    oppgaver,
-                    cutoffTidspunkt ?: behandling.oppdatertTidspunkt(),
-                )
-            }
-
-        val saksbehandler = tilordning.saksbehandler
+        val aktørOgEnhet = utledAktørOgEnhet(grunnlag, snapshots, cutoffTidspunkt)
+        val saksbehandler = aktørOgEnhet.saksbehandler
 
         // Advarsel: samme saksbehandler har hatt en annen behandlingmetode tidligere i denne behandlingen
         val behandlingMetode = behandling.behandlingMetode()
@@ -111,9 +108,7 @@ object BQBehandlingMapper {
         val bqBehandling = byggBQBehandling(
             behandling = behandling,
             relatertBehandlingUUID = grunnlag.relatertBehandlingUUID,
-            erSkjermet = erSkjermet,
-            ansvarligEnhet = tilordning.ansvarligEnhetKode,
-            saksbehandler = saksbehandler,
+            aktørOgEnhet = aktørOgEnhet,
             endretTid = snapshots.last().tidspunkt,
             behandlingStatus = behandlingStatus(behandling),
             behandlingMetode = behandlingMetode,
@@ -130,12 +125,44 @@ object BQBehandlingMapper {
         return bqBehandling
     }
 
+    private fun utledAktørOgEnhet(
+        grunnlag: SaksstatistikkGrunnlag,
+        snapshots: List<SakstatistikkSnapshot>,
+        cutoffTidspunkt: LocalDateTime?,
+    ): SaksstatistikkAktørOgEnhet {
+        val behandling = grunnlag.behandling
+        val erSkjermet = grunnlag.erSkjermet
+        val tilordning = utledSaksstatistikkTilordning(
+            behandling,
+            snapshots,
+            grunnlag.oppgaver,
+            cutoffTidspunkt ?: behandling.oppdatertTidspunkt(),
+        )
+        val ansvarligEnhet = tilordning.ansvarligEnhetKode
+        val ansvarligBeslutter = behandling.ansvarligBeslutter()
+        return SaksstatistikkAktørOgEnhet(
+            ansvarligEnhetKode =
+                if (erSkjermet && ansvarligEnhet != NAV_VIKAFOSSEN && ansvarligEnhet != AUTOMATISK_ENHET) {
+                    SKJERMET
+                } else {
+                    ansvarligEnhet
+                },
+            // Foreløpig maskeres saksbehandler alltid. Kravet er å oppgi fiktiv Vikafossen-ident når
+            // saksbehandler jobber på Vikafossen. Enheten er ikke nok: oppgaven kan ligge igjen på
+            // Vikafossen etter at bruker er flyttet, og behov kan løses lokalt.
+            // Mulig løsning: Send identen bare hvis den som løste behovet er medlem av
+            // 0000-GA-Strengt_Fortrolig_Adresse. Medlemmer kan hentes med maskintoken via Microsoft Graph
+            // (groups/{id}/members), som i MsGraphGateway i aap-oppgave. Ved feil i oppslaget: SKJERMET.
+            saksbehandler = if (erSkjermet) SKJERMET else tilordning.saksbehandler,
+            opprettetAv = if (erSkjermet && behandling.opprettetAv != null && behandling.opprettetAv != KELVIN) SKJERMET else behandling.opprettetAv ?: KELVIN,
+            ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET else ansvarligBeslutter,
+        )
+    }
+
     private fun byggBQBehandling(
         behandling: Behandling,
         relatertBehandlingUUID: String?,
-        erSkjermet: Boolean,
-        ansvarligEnhet: String?,
-        saksbehandler: String?,
+        aktørOgEnhet: SaksstatistikkAktørOgEnhet,
         endretTid: LocalDateTime,
         behandlingStatus: String,
         behandlingMetode: BehandlingMetode,
@@ -147,7 +174,6 @@ object BQBehandlingMapper {
 
         val hendelser = behandling.hendelser
         val tilstand = behandling.nåværendeTilstand()
-        val ansvarligBeslutter = behandling.ansvarligBeslutter()
         val behandlingReferanse = behandling.referanse
 
         val behandlingType = utledBehandlingType(behandling)
@@ -174,17 +200,17 @@ object BQBehandlingMapper {
             endretTid = endretTid,
             versjon = behandling.versjon(),
             mottattTid = tilstand.mottattTid.truncatedTo(ChronoUnit.SECONDS),
-            opprettetAv = behandling.opprettetAv ?: KELVIN,
-            ansvarligBeslutter = if (erSkjermet && ansvarligBeslutter != null) SKJERMET_ENHET else ansvarligBeslutter,
+            opprettetAv = aktørOgEnhet.opprettetAv,
+            ansvarligBeslutter = aktørOgEnhet.ansvarligBeslutter,
             vedtakTid = behandling.vedtakstidspunkt(),
             søknadsFormat = tilstand.søknadsformat,
-            saksbehandler = saksbehandler,
+            saksbehandler = aktørOgEnhet.saksbehandler,
             behandlingMetode = behandlingMetode,
             behandlingStatus = behandlingStatus,
             behandlingÅrsak = behandlingÅrsak,
             behandlingResultat = behandlingResultat,
             resultatBegrunnelse = resultatBegrunnelse(hendelser),
-            ansvarligEnhetKode = ansvarligEnhet,
+            ansvarligEnhetKode = aktørOgEnhet.ansvarligEnhetKode,
             erResending = false,
         )
     }
