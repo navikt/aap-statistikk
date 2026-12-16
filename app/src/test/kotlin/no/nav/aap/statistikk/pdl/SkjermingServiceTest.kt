@@ -101,6 +101,13 @@ class SkjermingServiceTest {
     }
 
     @Test
+    fun `strengt fortrolig adresse utløser skjerming`() {
+        val service = skjermingMedGradering(Gradering.STRENGT_FORTROLIG)
+
+        assertThat(service.erSkjermet(behandling.identerPåBehandling())).isTrue()
+    }
+
+    @Test
     fun `strengt fortrolig adresse i utlandet utløser skjerming`() {
         val service = skjermingMedGradering(Gradering.STRENGT_FORTROLIG_UTLAND)
 
