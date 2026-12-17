@@ -180,10 +180,11 @@ fun forberedDatabase(it: DBConnection, behandlingReferanse: UUID): BehandlingId 
 fun konstruerSakstatistikkService(
     connection: DBConnection,
     clock: Clock = Clock.systemDefaultZone(),
+    pdlGateway: FakePdlGateway = FakePdlGateway(),
 ): SaksStatistikkService {
     val behandlingService = BehandlingService(
         BehandlingRepository(connection),
-        SkjermingService(FakePdlGateway()),
+        SkjermingService(pdlGateway),
     )
     return SaksStatistikkService(
         behandlingService = behandlingService,

@@ -6,11 +6,13 @@ import no.nav.aap.statistikk.behandling.Behandling
 import no.nav.aap.statistikk.behandling.BehandlingId
 import no.nav.aap.statistikk.behandling.BehandlingStatus
 import no.nav.aap.statistikk.hendelser.BehandlingService
+import no.nav.aap.statistikk.oppgave.Oppgave
 import no.nav.aap.statistikk.oppgave.OppgaveRepository
 import no.nav.aap.statistikk.sakDuplikat
 import no.nav.aap.statistikk.sammeEndretTid
 import org.slf4j.LoggerFactory
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDateTime
 
 class SaksStatistikkService(
@@ -64,20 +66,23 @@ class SaksStatistikkService(
         return SakStatistikkResultat.OK
     }
 
-    private fun hentGrunnlag(behandling: Behandling, erSkjermet: Boolean): SaksstatistikkGrunnlag =
-        SaksstatistikkGrunnlag(
-            behandling = behandling,
-            erSkjermet = erSkjermet,
-            relatertBehandlingUUID = behandlingService.hentRelatertBehandlingUUID(behandling),
-            oppgaver = oppgaveRepository.hentOppgaverForBehandling(behandling.id()),
-            rettighetstyper = when (behandling.behandlingStatus()) {
-                BehandlingStatus.OPPRETTET, BehandlingStatus.UTREDES -> emptyList()
+    private fun hentGrunnlag(
+        behandling: Behandling,
+        erSkjermet: Boolean,
+        oppgaver: List<Oppgave> = oppgaveRepository.hentOppgaverForBehandling(behandling.id()),
+    ): SaksstatistikkGrunnlag = SaksstatistikkGrunnlag(
+        behandling = behandling,
+        erSkjermet = erSkjermet,
+        relatertBehandlingUUID = behandlingService.hentRelatertBehandlingUUID(behandling),
+        oppgaver = oppgaver,
+        rettighetstyper = when (behandling.behandlingStatus()) {
+            BehandlingStatus.OPPRETTET, BehandlingStatus.UTREDES -> emptyList()
 
-                BehandlingStatus.IVERKSETTES, BehandlingStatus.AVSLUTTET ->
-                    rettighetstypeperiodeRepository.hent(behandling.referanse)
-            },
-            tekniskTid = LocalDateTime.now(clock),
-        )
+            BehandlingStatus.IVERKSETTES, BehandlingStatus.AVSLUTTET ->
+                rettighetstypeperiodeRepository.hent(behandling.referanse)
+        },
+        tekniskTid = LocalDateTime.now(clock),
+    )
 
     fun lagreBQBehandling(nyBQBehandling: BQBehandling) {
         sakstatistikkRepository.acquireBehandlingLock(nyBQBehandling.behandlingUUID)
@@ -167,30 +172,96 @@ class SaksStatistikkService(
     private fun erInngangsHendelse(bqBehandling: BQBehandling): Boolean =
         nærNokITid(bqBehandling.registrertTid, bqBehandling.endretTid)
 
-    fun alleHendelserPåBehandling(behandlingId: BehandlingId): List<BQBehandling> {
+    /**
+     * Regner ut radene vanlig flyt ville ha laget, med tilstanden slik den var på hvert tidspunkt.
+     *
+     * Tidspunkter: lagrede `endretTid`, og snapshot-tidspunkter hvis [medSnapshotTidspunkter].
+     * For hvert tidspunkt `t`:
+     * - Ligger et snapshot-tidspunkt innenfor 10 ms (se [nærNokITid]), regnes tilstanden ut der.
+     * - Er `t` før første behandlingshendelse, regnes tilstanden ut ved første behandlingshendelse.
+     * - Raden får `endretTid = t`. Oppgavene er slik vanlig flyt ville sett dem (se [oppgaverSomVanligFlytSer]).
+     * Like rader etter hverandre (se [BQBehandling.ansesSomDuplikat]) fjernes.
+     */
+    fun alleHendelserPåBehandling(
+        behandlingId: BehandlingId,
+        medSnapshotTidspunkter: Boolean = true,
+    ): List<BQBehandling> {
         val behandling = behandlingService.hentBehandling(behandlingId)
-
+        val førsteBehandlingshendelse = behandling.hendelser.minOfOrNull { it.hendelsesTidspunkt }
+            ?: return emptyList()
         val erSkjermet = behandlingService.erSkjermet(behandling)
+        val oppgaver = oppgaveRepository.hentOppgaverForBehandling(behandlingId)
 
-        val originaleHendelser =
-            sakstatistikkRepository.hentAlleHendelserPåBehandling(behandling.referanse)
+        val lagredeTidspunkter = sakstatistikkRepository.hentAlleHendelserPåBehandling(behandling.referanse)
+            .map { it.endretTid }
+        val snapshotTidspunkter = SakstatistikkEventSourcing.byggSakstatistikkHendelser(behandling, oppgaver)
+            .map { it.tidspunkt }
+            .distinct()
+        // Snapshot-tidspunkter innenfor 10 ms av et lagret tidspunkt er samme hendelse.
+        val nyeTidspunkter = snapshotTidspunkter
+            .filter { snapshot -> lagredeTidspunkter.none { nærNokITid(it, snapshot) } }
+        val tidspunkter = (lagredeTidspunkter + if (medSnapshotTidspunkter) nyeTidspunkter else emptyList())
+            .distinct()
+            .sorted()
 
-        val alleHendelser = behandling.hendelsesHistorikk()
-            .map { behandling ->
-                BQBehandlingMapper.bqBehandlingForBehandling(
-                    grunnlag = hentGrunnlag(behandling, erSkjermet),
-                )
+        fun utregningstidspunkt(tidspunkt: LocalDateTime): LocalDateTime {
+            val nærmesteSnapshot = snapshotTidspunkter
+                .filter { nærNokITid(tidspunkt, it) }
+                .minByOrNull { Duration.between(tidspunkt, it).abs() }
+            return maxOf(nærmesteSnapshot ?: tidspunkt, førsteBehandlingshendelse)
+        }
+
+        val rader = tidspunkter.map { tidspunkt ->
+            val utregnetPå = utregningstidspunkt(tidspunkt)
+            val behandlingPåTidspunkt = behandling.påTidspunkt(utregnetPå)
+            val grunnlag = hentGrunnlag(
+                behandling = behandlingPåTidspunkt,
+                erSkjermet = erSkjermet,
+                oppgaver = oppgaverSomVanligFlytSer(oppgaver, behandling, utregnetPå),
+            )
+            BQBehandlingMapper.bqBehandlingForBehandling(grunnlag, utregnetPå).copy(endretTid = tidspunkt)
+        }
+
+        log.info(
+            "Resending: ${lagredeTidspunkter.size} lagrede tidspunkter, ${nyeTidspunkter.size} nye " +
+                "(medSnapshotTidspunkter=$medSnapshotTidspunkter).",
+        )
+
+        return rader.fold(listOf()) { acc, rad ->
+            if (acc.lastOrNull()?.ansesSomDuplikat(rad) == true) acc else acc + rad
+        }
+    }
+
+    /**
+     * Oppgavene slik de var på [tidspunkt]. I tillegg kommer den første oppgaven for gjeldende behov
+     * som ble opprettet etter [tidspunkt], men før behovet sluttet å være gjeldende. Den er tatt med
+     * slik den var da den ble opprettet.
+     *
+     * Mangler snapshotet enhet, henter fallbacken i [utledSaksstatistikkTilordning] enheten fra
+     * oppgaven for gjeldende behov, også når oppgaven er opprettet etter cutoff. Resending skal gi
+     * samme enhet, men ikke en enhet oppgaven fikk senere, og ikke en oppgave fra en senere runde
+     * med samme behov.
+     */
+    private fun oppgaverSomVanligFlytSer(
+        oppgaver: List<Oppgave>,
+        behandling: Behandling,
+        tidspunkt: LocalDateTime,
+    ): List<Oppgave> {
+        val påTidspunkt = oppgaver.mapNotNull { it.påTidspunkt(tidspunkt) }
+        val gjeldendeBehov = behandling.påTidspunkt(tidspunkt).nåværendeTilstand().gjeldendeAvklaringsBehov
+            ?: return påTidspunkt
+        val behovByttet = behandling.hendelser
+            .filter { it.hendelsesTidspunkt > tidspunkt && it.tilstand.gjeldendeAvklaringsBehov != gjeldendeBehov }
+            .minOfOrNull { it.hendelsesTidspunkt }
+        val nesteForGjeldendeBehov = oppgaver
+            .filter { it.avklaringsbehov == gjeldendeBehov.verdi && it.påTidspunkt(tidspunkt) == null }
+            .mapNotNull { oppgave ->
+                oppgave.hendelser.minOfOrNull { it.sendtTid }
+                    ?.takeIf { opprettet -> behovByttet == null || opprettet < behovByttet }
+                    ?.let { oppgave.påTidspunkt(it) }
             }
-
-        val flettedeHendelser = flettSaksstatistikkHistorikk(originaleHendelser, alleHendelser)
-
-        val nyeTidspunkter = alleHendelser.map { it.endretTid }.toSet()
-            .minus(originaleHendelser.map { it.endretTid }.toSet())
-        val gamleTidspunkter = originaleHendelser.map { it.endretTid }.toSet()
-            .minus(alleHendelser.map { it.endretTid }.toSet())
-        log.info("Nye tidspunkter: $nyeTidspunkter. Gamle tidspunkter: $gamleTidspunkter.")
-
-        return flettedeHendelser
+            .minByOrNull { it.sistEndret() }
+        return påTidspunkt + listOfNotNull(nesteForGjeldendeBehov)
     }
 
     private fun håndterSammeEndretTid(siste: BQBehandling, bqSak: BQBehandling): BQBehandling? =

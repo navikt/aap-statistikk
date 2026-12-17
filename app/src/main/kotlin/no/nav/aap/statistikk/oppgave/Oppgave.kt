@@ -34,6 +34,16 @@ data class Oppgave(
     fun sistEndret(): LocalDateTime = hendelser.lastOrNull()?.endretTidspunkt ?: opprettetTidspunkt
 
     fun reservertAv(): Saksbehandler? = reservasjon?.reservertAv
+
+    /**
+     * Oppgaven slik den var på [tidspunkt], bygget fra hendelser med `sendtTid <= tidspunkt`.
+     * Returnerer `null` hvis oppgaven ikke fantes ennå.
+     */
+    fun påTidspunkt(tidspunkt: LocalDateTime): Oppgave? = hendelser
+        .filter { it.sendtTid <= tidspunkt }
+        .takeIf { it.isNotEmpty() }
+        ?.tilOppgave()
+        ?.copy(id = id, person = person, opprettetRad = opprettetRad, oppdatertRad = oppdatertRad)
 }
 
 data class BehandlingReferanse(val id: Long? = null, val referanse: UUID)
