@@ -140,9 +140,12 @@ object BQBehandlingMapper {
         )
         val ansvarligEnhet = tilordning.ansvarligEnhetKode
         val ansvarligBeslutter = behandling.ansvarligBeslutter()
+        // Manglende enhet maskeres ikke, slik at jobben får ManglerEnhet og prøver igjen.
+        val maskerEnhet = erSkjermet && ansvarligEnhet != null &&
+            ansvarligEnhet != NAV_VIKAFOSSEN && ansvarligEnhet != AUTOMATISK_ENHET
         return SaksstatistikkAktørOgEnhet(
             ansvarligEnhetKode =
-                if (erSkjermet && ansvarligEnhet != NAV_VIKAFOSSEN && ansvarligEnhet != AUTOMATISK_ENHET) {
+                if (maskerEnhet) {
                     SKJERMET
                 } else {
                     ansvarligEnhet

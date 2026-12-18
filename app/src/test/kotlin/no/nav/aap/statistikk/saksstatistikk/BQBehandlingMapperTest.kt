@@ -211,19 +211,34 @@ class BQBehandlingMapperTest {
 
     @Test
     fun `skjermet behandling skjuler enhet saksbehandler oppretter og beslutter`() {
-        val hendelse = lagBehandlingHendelse(avklaringsBehov = Definisjon.FATTE_VEDTAK)
+        val tidspunkt = LocalDateTime.of(2024, 1, 10, 12, 0)
+        val hendelse = lagBehandlingHendelse(tidspunkt = tidspunkt, avklaringsBehov = Definisjon.FATTE_VEDTAK)
         val behandling = lagBehandling(
             hendelser = listOf(
                 hendelse.copy(tilstand = hendelse.tilstand.copy(ansvarligBeslutter = "Beslutter")),
             ),
         ).copy(opprettetAv = "Z123456")
+        val oppgave = listOf(oppgavehendelseFørOvergang(tidspunkt.plusMinutes(1)).copy(enhet = "4491"))
+            .tilOppgave()
+            .copy(behandlingReferanse = BehandlingReferanse(referanse = behandling.referanse))
 
-        val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, erSkjermet = true))
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, listOf(oppgave), erSkjermet = true))
 
         assertThat(resultat.ansvarligEnhetKode).isEqualTo("SKJERMET")
         assertThat(resultat.saksbehandler).isEqualTo("SKJERMET")
         assertThat(resultat.opprettetAv).isEqualTo("SKJERMET")
         assertThat(resultat.ansvarligBeslutter).isEqualTo("SKJERMET")
+    }
+
+    @Test
+    fun `skjermet behandling uten enhet beholder null slik at jobben prøver igjen`() {
+        val behandling = lagBehandling(
+            hendelser = listOf(lagBehandlingHendelse(avklaringsBehov = Definisjon.FATTE_VEDTAK)),
+        )
+
+        val resultat = mapper.bqBehandlingForBehandling(grunnlag(behandling, erSkjermet = true))
+
+        assertThat(resultat.ansvarligEnhetKode).isNull()
     }
 
     @ParameterizedTest
